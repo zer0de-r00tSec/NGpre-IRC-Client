@@ -1,5 +1,5 @@
 // Hauptprozess: Fenster, gemerkte Anmeldung und die Verbindung zum Docker.
-import { app, BrowserWindow, Menu, clipboard, ipcMain, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, Menu, clipboard, ipcMain, safeStorage, shell, session } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -170,6 +170,9 @@ ipcMain.handle('ngpre', async (event, name, args = {}) => {
 // ---------- Fenster ----------
 function createWindow() {
   const { bounds } = load();
+  // Ohne das lädt Chromium beim Start ein Wörterbuch von Google, auch mit spellcheck: false.
+  session.defaultSession.setSpellCheckerEnabled(false);
+  session.defaultSession.setSpellCheckerLanguages([]);
   win = new BrowserWindow({
     width: 1180, height: 760, ...bounds, minWidth: 640, minHeight: 400, show: false,
     title: 'NGpre IRC Client', backgroundColor: '#1e2126',
