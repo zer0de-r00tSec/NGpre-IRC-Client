@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { complete, links, parse, sortUsers, strip } from '../src/ui/format.js';
+import { complete, links, PALETTE, parse, readColor, sortUsers, strip } from '../src/ui/format.js';
 
 test('mIRC-Farben und Stile', () => {
   const p = parse('a\x0304,01rot\x03 \x02fett\x0f ende');
@@ -10,6 +10,11 @@ test('mIRC-Farben und Stile', () => {
   assert.equal(p[2].fg, undefined);
   assert.equal(p[3].bold, true);
   assert.equal(strip('\x03123 \x04ff0000x'), '3 x');
+});
+
+test('Farbe als Nummer oder Wert', () => {
+  assert.equal(PALETTE.length, 99);
+  assert.deepEqual(['4', '04', '98', ' #AbC ', 'ff00aa', '#12345', '99', 'rot', 'abc'].map(readColor), ['#ff0000', '#ff0000', '#ffffff', '#aabbcc', '#ff00aa', null, null, null, null]);
 });
 
 test('Adressen ohne Satzzeichen am Ende', () => {

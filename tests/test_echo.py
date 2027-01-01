@@ -94,7 +94,7 @@ def test_user_list_modes_lag_name_and_modules(pair):
     users = {u["nick"]: u["prefix"] for u in anna.ask("users", buffer=lobby)["users"]}
     assert users == {"anna": "@", "bernd": ""}
     anna.ask("input", buffer=lobby, text="/sysinfo client")
-    assert "NGpre-IRC-Client 0.5.0" in anna.line("Client")["text"]
+    assert "NGpre-IRC-Client 0.5.1" in anna.line("Client")["text"]
     anna.ask("input", buffer=lobby, text="/setkey #extra cbc:geheim")
     anna.line("Stored key for #extra")
     state = anna.ask("modules")

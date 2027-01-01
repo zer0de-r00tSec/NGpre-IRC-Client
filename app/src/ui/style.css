@@ -145,7 +145,8 @@ tbody tr { cursor: pointer; } tbody tr:hover { background: var(--bg3); }
 tr.plain, tr.plain:hover { cursor: default; background: none; }
 input[type=color] { padding: 2px !important; height: 28px; width: 44px !important; flex: none; cursor: pointer; }
 .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 12px; }
-.swatches label { display: flex; align-items: center; gap: 8px; }
+.swatches label { display: flex; align-items: center; gap: 8px; scroll-margin: 160px 0 12px; border-radius: 4px; }
+.swatches .picked { outline: 2px solid var(--accent); outline-offset: 3px; background: var(--accent-bg); }
 input[type=range] { padding: 0 !important; }
 h3 { margin: 6px 0 0; font-size: 13px; }
 .num { white-space: nowrap; } .right { justify-content: flex-end; }
@@ -157,6 +158,11 @@ dialog.see { box-shadow: 0 8px 30px #0008; }
 .combo { position: relative; display: block; }
 .combo input { padding-right: 30px !important; }
 .combo > button { position: absolute; right: 1px; top: 1px; bottom: 1px; border: 0; background: none; padding: 0 9px; }
+.palette { outline: none; position: fixed; z-index: 30; display: grid; gap: 8px; padding: 10px; background: var(--bg2); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 22px #0009; }
+.palette .base { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; } .palette .more { display: grid; grid-template-columns: repeat(12, 27px); gap: 2px; }
+.palette :is(.base, .more) button { padding: 0; height: 20px; border: 1px solid #8886; border-radius: 3px; font-size: 10px; line-height: 1; } .palette .base button { height: 26px; font-size: 12px; }
+.palette :is(.base, .more) button:is(:hover, :focus-visible, .sel) { outline: 2px solid var(--fg); outline-offset: 1px; }
+.palette input { flex: 1; min-width: 0; width: 120px; } .palette .wrong { border-color: var(--bad); }
 .drop { position: fixed; z-index: 30; overflow-y: auto; background: var(--bg2); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 6px 22px #0007; }
 .drop button { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: 4px 10px; }
 .drop button:hover, .drop button.sel { background: var(--accent-bg); }
@@ -164,6 +170,7 @@ dialog.see { box-shadow: 0 8px 30px #0008; }
 
 .mini { position: sticky; top: -13px; z-index: 2; height: 150px; flex: none; display: grid; grid-template: auto 1fr auto / 110px 1fr 90px; overflow: hidden;
   border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font-size: 11px; line-height: 1.5; box-shadow: 0 4px 14px var(--bg); }
+.mini [data-key] { cursor: pointer; } .mini span[data-key]:hover, .mini b:hover { outline: 1px dashed var(--accent); outline-offset: -1px; }
 .mini > div { min-width: 0; overflow: hidden; white-space: nowrap; }
 .mini .bar { grid-column: 1 / -1; background: var(--bg2); border-bottom: 1px solid var(--line); padding: 1px 8px; display: flex; gap: 12px; }
 .mini .bar b { background: var(--bg3); border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; margin-left: auto; font-weight: 400; }
@@ -171,7 +178,7 @@ dialog.see { box-shadow: 0 8px 30px #0008; }
 .mini .text { font-family: var(--font, "Cascadia Mono"), "Cascadia Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace; }
 .mini .text p { margin: 0; padding: 0 8px; } .mini .side.r { grid-column: 3; }
 .mini .foot { grid-column: 2; background: var(--bg2); border-top: 1px solid var(--line); padding: 3px 6px; }
-.mini .foot span { display: block; background: var(--bg); border: 1px solid var(--line); border-radius: 3px; padding: 0 6px; }
+.mini .foot .in { background: var(--bg); border: 1px solid var(--line); border-radius: 3px; padding: 0 6px; }
 
 #player { display: flex; align-items: center; gap: 2px; padding: 0 6px; flex: none; max-width: 45%; }
 #player button { border: 0; background: none; padding: 2px 6px; line-height: 1; }

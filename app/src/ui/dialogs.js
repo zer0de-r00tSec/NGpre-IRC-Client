@@ -1,8 +1,8 @@
 import { announce, HELP, NP, SAMPLE } from './announce.js';
-import { $, check, combo, dialog, el, field } from './dom.js';
+import { $, check, combo, dialog, el, field, palette, shutPalette } from './dom.js';
 import { lines as infoLines, PARTS, SYSINFO } from './sysinfo.js';
 import { BASIC, cutImage, findMargins, FONTS, imageSize, IRC, loadFonts, style } from './style.js';
-import { strip } from './format.js';
+import { PALETTE, readColor, strip } from './format.js';
 
 export { field };
 const api = window.ngpre;
@@ -247,20 +247,28 @@ export async function ask(a) {
 const fontBox = (input) => { loadFonts(); return combo(input, () => FONTS, (node, font) => { node.style.fontFamily = `"${font}"`; }); };
 
 /** Kleines Abbild des Fensters; es nutzt dieselben Farben und zeigt jede Änderung sofort. */
-function mini() {
-  const part = (key, label) => { const n = el('span', {}, label); n.style.color = `var(--${key})`; return n; };
+/** Vorschau. Jede Stelle trägt in data-key ihre Farbe; pick(key) bekommt sie beim Anklicken. */
+function mini(pick) {
+  const names = Object.fromEntries([...BASIC, ...IRC]);
+  const own = (key, node) => { node.dataset.key = key; node.title = names[key]; return node; };
+  const part = (key, label) => { const n = own(key, el('span', {}, label)); n.style.color = `var(--${key})`; return n; };
   const line = (...x) => el('p', {}, x);
-  const active = el('span', {}, '#NGPre.Talk');
+  const active = own('accent-bg', el('span', {}, '#NGPre.Talk'));
   active.style.background = 'var(--accent-bg)';
-  const hit = line(part('irc3', '<Patrick> '), 'zer0: schau mal hier');
+  const hit = own('hl', line(part('irc3', '<Patrick> '), 'zer0: schau mal hier'));
   hit.style.background = 'color-mix(in srgb, var(--hl) 14%, transparent)';
-  return el('div.mini', { 'aria-hidden': 'true' },
-    el('div.bar', {}, el('span', {}, 'NGpre'), el('span', {}, 'Ansicht'), el('span', {}, 'Server'), part('dim', 'Nebentext'), el('b', {}, 'Knopf')),
-    el('div.side', {}, el('span', {}, 'Netz'), active, part('msg', '#neue'), part('hl', '#erwähnt')),
-    el('div.text', {}, el('div.wall'), line(part('dim', '20:15 '), part('irc2', '<zer0> '), 'Hallo zusammen ', part('accent', 'https://ngp.re')), hit,
-      line(part('irc6', '* Anna betritt den Channel')), line(part('bad', 'Warnung')), line(...IRC.map(([key]) => part(key, '■ ')))),
-    el('div.side.r', {}, part('dim', '3 Nutzer'), el('span', {}, '@zer0'), part('dim', '+Anna')),
-    el('div.foot', {}, el('span', {}, 'Textzeile')));
+  // Die Trennlinien sind nur einen Pixel hoch, darum zählt auch knapp daneben
+  const onLine = (e) => [...e.currentTarget.querySelectorAll('.bar, .foot')].some((n) => {
+    const r = n.getBoundingClientRect();
+    return Math.abs(e.clientY - (n.matches('.bar') ? r.bottom : r.top)) <= 2 && e.clientX >= r.left && e.clientX <= r.right;
+  });
+  return el('div.mini', { 'aria-hidden': 'true', onclick: (e) => pick(onLine(e) ? 'line' : e.target.closest('[data-key]')?.dataset.key || 'bg') },
+    own('bg2', el('div.bar', {}, part('fg', 'NGpre'), part('fg', 'Ansicht'), part('fg', 'Server'), part('dim', 'Nebentext'), own('bg3', el('b', {}, 'Knopf')))),
+    own('bg2', el('div.side', {}, part('fg', 'Netz'), active, part('msg', '#neue'), part('hl', '#erwähnt'))),
+    own('bg', el('div.text', {}, el('div.wall'), line(part('dim', '20:15 '), part('irc2', '<zer0> '), part('fg', 'Hallo zusammen '), part('accent', 'https://ngp.re')), hit,
+      line(part('irc6', '* Anna betritt den Channel')), line(part('bad', 'Warnung')), line(...IRC.map(([key]) => part(key, '■ '))))),
+    own('bg2', el('div.side.r', {}, part('dim', '3 Nutzer'), part('fg', '@zer0'), part('dim', '+Anna'))),
+    own('bg2', el('div.foot', {}, own('bg', el('div.in', {}, part('fg', 'Textzeile'))))));
 }
 
 const PORT = 'Der Stil gilt für dieses Gerät. Mit Exportieren und Importieren nimmst du ihn auf andere mit.';
@@ -270,10 +278,24 @@ export function look(config) {
   const body = el('div.stack');
   const change = (part) => { Object.assign(now, part); style.preview(now); };
   const range = (key, min, max = 100) => el('input', { type: 'range', min, max, value: now[key], oninput: (e) => change({ [key]: Number(e.target.value) }) });
+  const mark = (cell) => { $('.picked', body)?.classList.remove('picked'); cell.classList.add('picked'); };
   const draw = () => {
-    const swatch = ([key, label]) => el('label', { title: label }, el('input', {
-      type: 'color', value: now.colors[key] || style.color(key), oninput: (e) => change({ colors: { ...now.colors, [key]: e.target.value } }),
-    }), label);
+    shutPalette();
+    const swatch = ([key, label]) => {
+      const set = (value) => change({ colors: { ...now.colors, [key]: value } });
+      const input = el('input', { type: 'color', value: now.colors[key] || style.color(key), oninput: (e) => set(e.target.value), onclick: (e) => { e.preventDefault(); open(); } });
+      const cell = el('label', { title: label, 'data-swatch': key }, input, label);
+      const open = () => {
+        mark(cell);
+        palette(cell, {
+          colors: PALETTE, names: IRC.map(([, name]) => name), value: input.value, read: readColor,
+          take: (value) => { input.value = value; set(value); },
+          own: () => input.showPicker(),
+          reset: () => { const { [key]: gone, ...rest } = now.colors; change({ colors: rest }); input.value = style.color(key); },
+        });
+      };
+      return cell;
+    };
     const font = (key) => { const i = text(now[key], { placeholder: 'Standard' }); i.addEventListener('change', () => change({ [key]: i.value.trim() })); return fontBox(i); };
     const fit = el('select', { onchange: (e) => { change({ fit: e.target.value, zoom: 100, x: 50, y: 50 }); draw(); } },
       [['contain', 'Ganzes Bild zeigen'], ['cover', 'Chat füllen (schneidet ab)'], ['stretch', 'Strecken'], ['center', 'Echte Größe'], ['tile', 'Kacheln']].map(([value, l]) => el('option', { value }, l)));
@@ -309,11 +331,16 @@ export function look(config) {
     ].filter(Boolean));
   };
   draw();
+  const pick = (key) => {
+    const cell = $(`[data-swatch="${key}"]`, body);
+    cell.scrollIntoView({ block: 'nearest' });
+    $('input', cell).click();                 // markiert das Feld und öffnet die Farbtafel
+  };
   const act = (fn) => async () => { try { await fn(); } catch (ex) { $('#dialog .error').textContent = ex.message; } };
   let theme = null;
   const done = dialog({
     title: 'Schrift, Farben und Hintergrund', wide: true,
-    body: [mini(), body],
+    body: [mini((key) => pick(key)), el('p.hint', {}, 'Klick in der Vorschau auf eine Stelle, dann öffnet sich die Farbtafel dazu. Die Zahlen sind die IRC-Farbcodes.'), body],
     extra: [
       el('button', { type: 'button', title: PORT, onclick: act(async () => {
         const next = await api.call('style.import');

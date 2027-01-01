@@ -30,7 +30,7 @@ Textzeile und die Stelle ist markiert. Befehle aus der Menüleiste stehen erst i
 ## Aussehen
 
 Unter **Einstellungen > Allgemein** stehen Schriftart, Laganzeige, Nickliste, Channelmodi und der eigene Nick. **Farben, Schrift
-und Hintergrund** ändert jede Farbe mit Vorschau und setzt ein Hintergrundbild: ganz zeigen, füllen, strecken oder kacheln, dazu
+und Hintergrund** ändert jede Farbe per Klick in die Vorschau, mit allen IRC-Farben als Palette, und setzt ein Hintergrundbild: ganz zeigen, füllen, strecken oder kacheln, dazu
 Größe und Position. Der Stil gilt für das Gerät und lässt sich als `.ngpre-stil` exportieren und importieren.
 
 ## Spotify

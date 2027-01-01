@@ -169,5 +169,35 @@ export function combo(input, options, look) {
   return el('span.combo', {}, input, arrow);
 }
 
+/** Farbtafel unter node. take(wert) bekommt die Wahl; own() öffnet die freie Auswahl, reset() stellt den Standard her. */
+let board = null;
+export function shutPalette() { board?.remove(); board = null; }
+export function palette(node, { colors, names, value, read, take, own, reset }) {
+  shutPalette();
+  const done = (fn) => (...x) => { shutPalette(); $('input', node)?.focus({ preventScroll: true }); fn(...x); };
+  const chip = (c, i) => {
+    const dark = parseInt(c.slice(1, 3), 16) * 0.3 + parseInt(c.slice(3, 5), 16) * 0.59 + parseInt(c.slice(5), 16) * 0.11 < 128;
+    const b = el(`button${c === value.toLowerCase() ? '.sel' : ''}`, { type: 'button', title: `${names[i] || i}, ${c}`, onclick: done(() => take(c)) }, String(i));
+    Object.assign(b.style, { background: c, color: dark ? '#fff' : '#000' });
+    return b;
+  };
+  const code = el('input', { type: 'text', placeholder: 'z. B. 4, #f00', 'aria-label': 'IRC-Nummer oder Farbwert', spellcheck: false });
+  const enter = () => { const c = read(code.value); if (c) done(() => take(c))(); else code.classList.add('wrong'); };
+  code.addEventListener('input', () => code.classList.remove('wrong'));
+  code.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); enter(); } });
+  board = el('div.palette', {
+    role: 'dialog', tabIndex: -1, 'aria-label': 'Farbe wählen',
+    onkeydown: (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(() => {})(); } },
+  }, el('div.base', {}, colors.slice(0, 16).map(chip)), el('div.more', {}, colors.slice(16).map((c, i) => chip(c, i + 16))),
+  el('div.buttons', {}, code, el('button', { type: 'button', onclick: done(own) }, 'Eigene Farbe …'), el('button', { type: 'button', onclick: done(reset) }, 'Standard')));
+  (node.closest('dialog') || document.body).append(board);
+  const r = node.getBoundingClientRect();
+  const { offsetWidth: w, offsetHeight: h } = board;
+  const top = r.bottom + 6 + h <= innerHeight ? r.bottom + 6 : r.top - h - 6;
+  Object.assign(board.style, { left: `${Math.max(6, Math.min(innerWidth - w - 6, r.left))}px`, top: `${Math.max(6, Math.min(innerHeight - h - 6, top))}px` });
+  ($('.sel', board) || board).focus({ preventScroll: true });      // sonst schließt Esc das ganze Fenster
+}
+for (const name of ['pointerdown', 'wheel']) document.addEventListener(name, (e) => { if (board && !board.contains(e.target)) shutPalette(); }, { passive: true });
+
 export const field = (label, input) => el('label', {}, label, input);
 export const check = (label, input) => el('label.check', {}, input, label);

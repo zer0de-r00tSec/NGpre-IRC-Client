@@ -173,7 +173,7 @@ try {
     await page.waitForSelector('.msg:has-text("User defined commands")');
     await page.click('#menubar >> text=Hilfe');
     await page.click('.popup >> text=Über');
-    await page.waitForSelector('dialog:has-text("App 0.5.0, Docker 0.5.0")');
+    await page.waitForSelector('dialog:has-text("App 0.5.1, Docker 0.5.1")');
     await page.waitForFunction(() => document.querySelector('.about img').naturalWidth > 0);
     await page.click('dialog >> text=Schließen');
     await page.click('.user:has-text("peer")', { button: 'right' });
@@ -186,7 +186,7 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForSelector('dialog', { state: 'hidden' });
     peer.write('PRIVMSG zero :\x01VERSION\x01\r\n');
-    await heard(/VERSION NGpre-IRC-Client 0\.5\.0/);
+    await heard(/VERSION NGpre-IRC-Client 0\.5\.1/);
     assert.equal(await page.inputValue('#input'), '');
   });
 
@@ -304,6 +304,37 @@ try {
     await page.waitForSelector('dialog >> text=Bild entfernen');
     await page.waitForSelector('dialog .hint:has-text("bild.png (1024 × 1024)")');
     await shot(page, '7-stil');
+    // Klick in die Vorschau wählt das passende Farbfeld
+    const spot = async (where, want, position) => {
+      await page.click(`.mini ${where}`, position ? { position } : {});
+      await page.waitForFunction((k) => { const c = document.querySelector('.picked'); return c?.dataset.swatch === k && document.querySelector('.palette'); }, want);
+      assert.equal(await page.locator('.picked').count(), 1);
+      assert.equal(await page.locator('.palette').count(), 1);
+    };
+    for (const [where, want] of [['>> text=Warnung', 'bad'], ['>> text=Knopf', 'bg3'], ['>> text=Textzeile', 'fg'], ['>> text="#NGPre.Talk"', 'accent-bg'], ['>> text="<zer0>"', 'irc2'], ['[data-key=irc15]', 'irc15']]) await spot(where, want);
+    await spot('.side.r', 'bg2', { x: 60, y: 90 });
+    await spot('.text', 'bg', { x: 200, y: 96 });
+    await spot('.foot', 'line', { x: 100, y: 0 });
+    await spot('.text >> text=Warnung', 'bad');
+    await shot(page, '7-palette');
+    const bad = await v('--bad');
+    await page.click('.palette .base >> text="4"');        // IRC-Farbe per Klick
+    assert.equal(await v('--bad'), '#ff0000');
+    await page.waitForSelector('.palette', { state: 'detached' });
+    await spot('>> text=Warnung', 'bad');
+    await page.fill('.palette input', 'quatsch');
+    await page.press('.palette input', 'Enter');
+    await page.waitForSelector('.palette .wrong');
+    await page.fill('.palette input', '52');               // IRC-Nummer tippen
+    await page.press('.palette input', 'Enter');
+    assert.equal(await v('--bad'), '#ff0000');
+    await spot('>> text=Warnung', 'bad');
+    await page.click('.palette >> text=Standard');
+    assert.equal(await v('--bad'), bad);
+    await spot('>> text=Warnung', 'bad');
+    await page.keyboard.press('Escape');                   // schließt nur die Farbtafel
+    await page.waitForSelector('.palette', { state: 'detached' });
+    assert.ok(await page.locator('dialog').isVisible());
     await page.click('dialog footer >> text=Exportieren');
     await page.click('dialog >> text=Abbrechen');
     await page.waitForFunction((want) => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === want, old);

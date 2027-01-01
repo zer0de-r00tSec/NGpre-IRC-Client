@@ -10,6 +10,16 @@ const EXTENDED = ('470000 472100 474700 324700 004700 00472c 004747 002747 00004
   + 'ff9c9c ffd39c ffff9c e2ff9c 9cff9c 9cffdb 9cffff 9cd3ff 9c9cff dc9cff ff9cff ff94d3 '
   + '000000 131313 282828 363636 4d4d4d 656565 818181 9f9f9f bcbcbc e2e2e2 ffffff').split(' ');
 
+/** Alle 99 Farben, wie mIRC sie kennt: PALETTE[4] ist Rot. */
+export const PALETTE = [...('ffffff 000000 00007f 009300 ff0000 7f0000 9c009c fc7f00 ffff00 00fc00 009393 00ffff 0000fc ff00ff 7f7f7f d2d2d2').split(' '), ...EXTENDED].map((c) => `#${c}`);
+/** '4' oder '04' ist die IRC-Nummer, dazu '#ff0000', 'ff0000' und '#f00'. Liefert '#rrggbb' oder null. */
+export function readColor(raw) {
+  const t = raw.trim().toLowerCase();
+  if (/^\d{1,2}$/.test(t)) return PALETTE[Number(t)] || null;
+  const hex = /^(?:#([0-9a-f]{3})|#?([0-9a-f]{6}))$/.exec(t);
+  return hex ? `#${hex[2] || [...hex[1]].map((c) => c + c).join('')}` : null;
+}
+
 /** Farbe zu einer mIRC-Nummer; 0 bis 15 (und 16 bis 31 doppelt) kommen aus dem Farbschema. */
 export function color(n) {
   if (n < 32) return `var(--irc${n % 16}, ${BASE[n % 16]})`;
