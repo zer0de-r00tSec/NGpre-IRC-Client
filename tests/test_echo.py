@@ -91,7 +91,7 @@ def test_user_list_modes_lag_name_and_modules(pair):
     users = {u["nick"]: u["prefix"] for u in anna.ask("users", buffer=lobby)["users"]}
     assert users == {"anna": "@", "bernd": ""}
     anna.ask("input", buffer=lobby, text="/sysinfo client")
-    assert "NGpre-IRC-Client 0.4.1" in anna.line("Client")["text"]
+    assert "NGpre-IRC-Client 0.4.2" in anna.line("Client")["text"]
     anna.ask("input", buffer=lobby, text="/setkey #extra cbc:geheim")
     anna.line("Stored key for #extra")
     state = anna.ask("modules")
@@ -126,6 +126,20 @@ def test_modules_unload_upload_and_sysinfo(pair):
         assert not anna.ask("addon.add", name=bad, text="")["ok"]
     info = anna.ask("sysinfo")["info"]
     assert info["cpu"]["threads"] and info["mem"]["total"] > info["mem"]["used"] > 0 and info["uptime"]
+
+
+def test_package_scripts_run_without_a_load_command(pair):
+    anna, _, _ = pair
+    lobby = anna.buffer("#lobby")
+    script = ("import zoitechat\n__module_name__='paket'\n__module_version__='1'\n__module_description__='t'\n"
+              "zoitechat.hook_command('PAKETTEST', lambda *a: zoitechat.prnt('antwort VERSION') or zoitechat.EAT_ALL)\n")
+    for version in ("eins", "zwei"):        # the second time the running script is replaced
+        anna.ask("pack.add", menus={}, addons={"paket.py": script.replace("VERSION", version)})
+        end = time.time() + 10
+        while not any(f"antwort {version}" in t for t in texts(anna, lobby, 0)):
+            assert time.time() < end, "script is not running"
+            anna.ask("input", buffer=lobby, text="/pakettest")
+            time.sleep(.3)
 
 
 def test_each_network_disconnects_alone(pair):

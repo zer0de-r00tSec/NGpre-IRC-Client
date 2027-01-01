@@ -9,7 +9,7 @@ import os
 import re
 import socket
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 from .config import ClientConfig
 from .crypto import write_private
@@ -275,6 +275,16 @@ class Core:
         if path.exists() and not replace:
             raise FileExistsError(f"{name} gibt es schon.")
         write_private(path, text.encode())
+
+    def load_scripts(self, buffer: int = 0, renew: Iterable[str] = ()) -> None:
+        """Load every script in data/addons that is not running yet; renew restarts changed ones."""
+        sid = self.sid_for(buffer) or next(iter(self.sessions), None)   # where the output shows up
+        if sid is None:
+            return
+        for name in sorted(p.name for p in self.addons.iterdir() if p.suffix in SCRIPTS):
+            on = any(Path(m["file"] or "").name == name for m in self.modules)
+            if not on or name in renew:
+                self.send({"op": "input", "sid": sid, "text": f"/{'reload' if on else 'load'} {name}"})
 
     def snapshot(self) -> dict[str, Any]:
         return {"running": self.ready.is_set(), "version": self.version,

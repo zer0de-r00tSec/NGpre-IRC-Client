@@ -86,7 +86,7 @@ export function networks(config, connect) {
 }
 
 export const UI = {
-  theme: 'auto', size: 14, times: true, timeformat: 'HH:mm:ss', nickcol: 15, users: true, modes: true, lag: 'both', notify: true, player: true, np: NP,
+  theme: 'auto', size: 14, times: true, timeformat: 'HH:mm:ss', users: true, modes: true, lag: 'both', notify: true, player: true, np: NP,
 };
 
 export function settings(config, spans, info) {
@@ -94,7 +94,7 @@ export function settings(config, spans, info) {
   const { irc_conf_mode: quiet, ...core } = config.core;
   const f = {
     theme: el('select', {}, [['auto', 'Wie das System'], ['dark', 'Dunkel'], ['light', 'Hell']].map(([value, l]) => el('option', { value }, l))),
-    size: text(ui.size, { type: 'number', min: 9, max: 28 }), nickcol: text(ui.nickcol, { type: 'number', min: 6, max: 40 }),
+    size: text(ui.size, { type: 'number', min: 9, max: 28 }),
     timeformat: text(ui.timeformat), times: box(ui.times), users: box(ui.users), modes: box(ui.modes), notify: box(ui.notify),
     lag: el('select', {}, [['both', 'Zahl und Balken'], ['text', 'Nur Zahl'], ['bar', 'Nur Balken'], ['off', 'Aus']].map(([value, l]) => el('option', { value }, l))),
     font: text(style.now.font, { placeholder: 'Standard' }), player: box(ui.player), np: text(ui.np, { placeholder: NP }),
@@ -127,7 +127,7 @@ export function settings(config, spans, info) {
     body: [
       el('div.cols', {}, field('Schriftart im Chat', fontBox(f.font)), field('Schriftgröße', f.size),
         field('Farben', f.theme), field('Laganzeige', f.lag),
-        field('Breite der Nickspalte (Zeichen)', f.nickcol), field('Zeitformat', f.timeformat)),
+        field('Zeitformat', f.timeformat)),
       check('Uhrzeit anzeigen', f.times), check('Nickliste anzeigen', f.users), check('Channelmodi anzeigen', f.modes),
       check('Bei Erwähnung oder privater Nachricht benachrichtigen', f.notify),
       check('Join, Part und Quit ausblenden', f.quiet),
@@ -149,7 +149,7 @@ export function settings(config, spans, info) {
       await style.set({ font: f.font.value.trim() });
       return req('config.set', {
         ui: {
-          ...config.ui, theme: f.theme.value, size: Number(f.size.value) || UI.size, nickcol: Number(f.nickcol.value) || UI.nickcol,
+          ...config.ui, theme: f.theme.value, size: Number(f.size.value) || UI.size,
           timeformat: f.timeformat.value || UI.timeformat, times: f.times.checked, users: f.users.checked, modes: f.modes.checked, lag: f.lag.value, notify: f.notify.checked,
           player: f.player.checked, np: f.np.value.trim() || NP,
         },

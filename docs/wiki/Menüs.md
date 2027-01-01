@@ -5,7 +5,7 @@ Bots zeigt sie auch.
 
 ## Eigene Menüs
 
-Lege eine YAML-Datei in `config/menus/` und wähle **Ansicht > Menüs neu laden**. Ein Neustart ist nicht nötig.
+Lege eine YAML-Datei in `config/menus/` und wähle **Ansicht > Menüs und Module neu laden**. Ein Neustart ist nicht nötig.
 
 ```yaml
 menu: Bots                  # neues Menü, oder ein vorhandenes ergänzen

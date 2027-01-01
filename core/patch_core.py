@@ -119,6 +119,9 @@ static int handle_fishlim(char *word[], char *word_eol[], void *userdata) {
             f'(void) ver;\n\t\tout = g_strdup ("{name}");')
     replace(src / "src/common/zoitechat.c", "CMD echo ZoiteChat %v %m", f"CMD echo {name} %m")
     replace(src / "src/common/text.c", 'CA_PROP_APPLICATION_NAME, "ZoiteChat"', 'CA_PROP_APPLICATION_NAME, "NGpre-IRC-Client"')
+    # the message of the day keeps its own colours instead of being blue from end to end
+    replace(src / "src/common/textevents.in", "XP_TE_MOTD\npevt_servertext_help\n%C02*%O$t%C02$1%O\n",
+            "XP_TE_MOTD\npevt_servertext_help\n%C02*%O$t$1\n")
     help_texts = src / "src/common/outbound.c"
     replace(help_texts, "exports ZoiteChat settings", "exports NGpre-IRC-Client settings")
     replace(help_texts, "send raw data to ZoiteChat", "send raw data to NGpre-IRC-Client")

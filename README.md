@@ -102,7 +102,7 @@ Vorhandene HexChat-Skripte mit `import hexchat` laufen ohne Änderung weiter.
 
 Jede Datei in `config/menus/` ergänzt die Menüs der App. Heißt sie wie eine
 [mitgelieferte](gateway/ngpre_gateway/menus), ersetzt sie diese; eine leere Datei schaltet sie ab. Nach dem Ändern in der
-App **Ansicht > Menüs neu laden** wählen, ein Neustart ist nicht nötig.
+App **Ansicht > Menüs und Module neu laden** wählen, ein Neustart ist nicht nötig.
 
 ```yaml
 menu: Bots                  # neues Menü, oder ein vorhandenes ergänzen

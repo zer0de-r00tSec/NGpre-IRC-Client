@@ -105,7 +105,6 @@ function applyConfig(config) {
   const light = S.ui.theme === 'light' || (S.ui.theme === 'auto' && matchMedia('(prefers-color-scheme: light)').matches);
   root.classList.toggle('light', light);
   root.style.setProperty('--size', `${S.ui.size}px`);
-  root.style.setProperty('--nickcol', `${S.ui.nickcol}ch`);
   root.style.setProperty('--tree', `${localStorage.tree || 190}px`);
   root.style.setProperty('--users', `${localStorage.users || 150}px`);
   $('#log').classList.toggle('notimes', !S.ui.times);
@@ -288,12 +287,51 @@ function spans(raw) {
   }));
 }
 
+// Nickspalte: so breit wie der längste Nick im Fenster, oder so, wie die Linie gezogen wurde
+let widest = 0;
+let fitQueued = false;
+const columns = () => Number(localStorage.nickcol) || Math.max(6, Math.min(24, widest)) + 2;
+function fitColumn() {
+  const end = atEnd();
+  document.documentElement.style.setProperty('--nickcol', `${columns()}ch`);
+  if (end && !V.newer) log.scrollTop = log.scrollHeight;
+}
+function fit(who) {
+  const n = [...strip(who)].length;
+  if (n > widest) {
+    widest = n;
+    if (!fitQueued) { fitQueued = true; requestAnimationFrame(() => { fitQueued = false; fitColumn(); }); }
+  }
+  return spans(who);
+}
+const lineAt = () => { const who = log.querySelector('.ln .who'); return who ? who.getBoundingClientRect().right : -99; };
+const nearLine = (e) => Math.abs(e.clientX - lineAt()) <= 4;
+log.addEventListener('pointermove', (e) => { if (!log.onpointermove) log.classList.toggle('edge', nearLine(e)); });
+log.addEventListener('pointerleave', () => { if (!log.onpointermove) log.classList.remove('edge'); });
+log.addEventListener('pointerdown', (e) => {
+  if (e.button || !nearLine(e)) return;
+  e.preventDefault();
+  const from = e.clientX;
+  const start = columns();
+  const ch = (log.querySelector('.ln .who').getBoundingClientRect().width + 9) / start;
+  log.setPointerCapture(e.pointerId);
+  log.onpointermove = (m) => {
+    if (Math.abs(m.clientX - from) < 3 && !log.moved) return;
+    log.moved = true;
+    localStorage.nickcol = Math.max(4, Math.min(60, start + (m.clientX - from) / ch)).toFixed(1);
+    fitColumn();
+  };
+  log.onpointerup = () => { log.onpointermove = null; log.onpointerup = null; log.onpointercancel = null; log.moved = false; };
+  log.onpointercancel = log.onpointerup;
+});
+log.addEventListener('dblclick', (e) => { if (nearLine(e)) { e.preventDefault(); delete localStorage.nickcol; fitColumn(); } });
+
 function lineEl(ln) {
   const tab = ln.text.indexOf('\t');
   const who = tab < 0 ? '' : ln.text.slice(0, tab);
   return el(`div.ln${ln.level === 3 ? '.hl' : ''}`, { 'data-id': ln.id, 'data-ts': ln.ts },
     el('time', { title: new Date(ln.ts * 1000).toLocaleString('de-DE') }, time(ln.ts, S.ui.timeformat)),
-    el('span.who', {}, spans(who)), el('span.msg', {}, spans(ln.text.slice(tab + 1))));
+    el('span.who', {}, fit(who)), el('span.msg', {}, spans(ln.text.slice(tab + 1))));
 }
 
 /** Zeilen mit Datumstrennern; prev ist der Tag der Zeile davor. */
@@ -330,7 +368,9 @@ async function select(id, around = 0) {
       : await req('history', { buffer: id, limit: PAGE });
   } catch (e) { if (run === V.run) { V.busy = false; fail(e); } return; }
   if (run !== V.run) return;
+  widest = 0;
   log.replaceChildren(build(page.lines));
+  fitColumn();
   V.first = page.lines[0]?.id || 0;
   V.last = page.lines.at(-1)?.id || 0;
   V.older = page.more;
@@ -687,11 +727,17 @@ async function install() {
       title: pack.name, okText: 'Installieren',
       body: [el('p', {}, `${menus.length} Menüdateien, ${addons.length} Module${addons.length ? `: ${addons.join(', ')}` : ''}`),
         el('p.hint', {}, 'Dateien mit gleichem Namen werden ersetzt. Module dürfen im Docker alles, installiere nur Pakete, die du kennst.')],
-      ok: () => D.req('pack.add', { menus: pack.menus, addons: pack.addons }),
+      ok: () => D.req('pack.add', { buffer: S.active, menus: pack.menus, addons: pack.addons }),
     });
     if (!ok) return;
-    const loaded = new Set((await req('modules')).modules.map((m) => m.file));
-    for (const file of addons) await send(loaded.has(file) ? `/reload ${file}` : `/load ${file}`);
+    // Der Docker lädt die Module selbst; hier nur nachsehen, ob sie wirklich laufen
+    let missing = addons;
+    for (let i = 0; i < 20 && missing.length; i += 1) {
+      await new Promise((r) => { setTimeout(r, 250); });
+      const on = new Set((await req('modules')).modules.map((m) => m.file));
+      missing = addons.filter((file) => !on.has(file));
+    }
+    if (missing.length) throw new Error(`Menüs installiert, aber nicht geladen: ${missing.join(', ')}. Der Grund steht im Chatfenster.`);
     note('Erweiterung installiert.');
   } catch (ex) { fail(ex); }
 }
@@ -783,7 +829,7 @@ const MENUBAR = [
     { label: 'Spotify-Player', check: S.ui.player, run: () => toggle('player') },
     { label: 'Uhrzeit', check: S.ui.times, run: () => toggle('times') },
     '-', { label: 'Schrift, Farben und Hintergrund', run: () => D.look(S.config) },
-    { label: 'Menüs neu laden', run: () => ask('menus.reload') },
+    { label: 'Menüs und Module neu laden', help: 'Liest die Menüdateien neu und lädt neue Module aus data/addons', run: () => ask('menus.reload', { buffer: S.active }) },
     '-', { label: 'Im Verlauf suchen', hint: 'Strg+F', run: () => openSearch() },
     { label: 'Alte Verläufe', run: () => D.archive(S.buffers, select) }, { label: 'DCC', run: () => D.dccs(S.dccs) }]],
   ['Server', () => [
@@ -793,7 +839,10 @@ const MENUBAR = [
     }), '-', { label: 'Netze bearbeiten', run: showNetworks }]],
   ['Channel', () => cmds('channel')],
   ['Nutzer', () => [...cmds('self'), '-', { label: 'Systeminfo', hint: '/sysinfo', run: () => sysinfo('') }, { label: 'Spotify', items: SPOTIFY.map(([label, cmd]) => ({ label, hint: cmd, run: () => fire(cmd) })) }]],
-  ['Module', null],
+  ['Module', () => {
+    const own = scriptMenu((m) => !isNickMenu(m));
+    return [{ label: 'Module verwalten …', run: showModules }, ...(own.length ? ['-', ...own] : [])];
+  }],
   ['Hilfe', () => [
     { label: 'Alle Befehle anzeigen', hint: '/help', help: 'Nur du siehst die Ausgabe', run: () => send('/help') },
     { label: 'Hilfe zu einem Befehl', hint: '/help <befehl>', run: () => insert('/help <befehl>') },
@@ -816,10 +865,9 @@ function drawMenubar() {
   const extra = new Map();
   for (const m of yaml('bar')) extra.set(m.menu, [...(extra.get(m.menu) || []), ...m.items]);
   const own = [...extra.keys()].filter((name) => !MENUBAR.some(([label]) => label === name));
-  const all = MENUBAR.map(([label, items]) => [label, items && extra.has(label) ? () => [...items(), '-', ...put(extra.get(label))] : items]);
+  const all = MENUBAR.map(([label, items]) => [label, extra.has(label) ? () => [...items(), '-', ...put(extra.get(label))] : items]);
   all.splice(-2, 0, ...own.map((name) => [name, () => put(extra.get(name))]));   // vor Module und Hilfe
   $('#menubar').replaceChildren(...all.map(([label, items]) => {
-    if (!items) return el('button', { type: 'button', role: 'menuitem', onclick: () => { closeMenus(); showModules(); } }, label);
     const show = (e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu(items(), r.left, r.bottom, { by: e.currentTarget }); };
     return el('button', {
       type: 'button', role: 'menuitem', 'aria-haspopup': 'menu', 'aria-expanded': 'false',

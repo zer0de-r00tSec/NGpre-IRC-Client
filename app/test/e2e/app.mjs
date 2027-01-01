@@ -150,7 +150,7 @@ try {
     fs.mkdirSync(`${dir}/config/menus`);
     fs.writeFileSync(`${dir}/config/menus/50-meins.yaml`, 'menu: Meins\nwhere: [bar, nick]\nitems: [{label: Gruß, cmd: "hallo %s in %c"}]\n');
     await page.click('#menubar >> text=Ansicht');
-    await page.click('.popup >> text=Menüs neu laden');
+    await page.click('.popup >> text=Menüs und Module neu laden');
     await page.click('#menubar >> text=Meins');
     await page.click('.popup >> text=Gruß');
     assert.equal(await page.inputValue('#input'), 'hallo <nick> in #NGPre.Talk');
@@ -173,7 +173,7 @@ try {
     await page.waitForSelector('.msg:has-text("User defined commands")');
     await page.click('#menubar >> text=Hilfe');
     await page.click('.popup >> text=Über');
-    await page.waitForSelector('dialog:has-text("App 0.4.1, Docker 0.4.1")');
+    await page.waitForSelector('dialog:has-text("App 0.4.2, Docker 0.4.2")');
     assert.ok(await page.evaluate(() => document.querySelector('.about img').naturalWidth > 0));
     await page.click('dialog >> text=Schließen');
     await page.click('.user:has-text("peer")', { button: 'right' });
@@ -186,7 +186,7 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForSelector('dialog', { state: 'hidden' });
     peer.write('PRIVMSG zero :\x01VERSION\x01\r\n');
-    await heard(/VERSION NGpre-IRC-Client 0\.4\.1/);
+    await heard(/VERSION NGpre-IRC-Client 0\.4\.2/);
     assert.equal(await page.inputValue('#input'), '');
   });
 
@@ -206,9 +206,29 @@ try {
     await page.waitForSelector('#lag:not([hidden])');
   });
 
+  await step('Nickspalte: automatisch breit, mit der Maus verschiebbar', async () => {
+    const edge = () => page.evaluate(() => document.querySelector('#log .who').getBoundingClientRect().right);
+    const width = () => page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nickcol')));
+    const longest = await page.evaluate(() => Math.max(...[...document.querySelectorAll('#log .who')].map((w) => [...w.textContent].length)));
+    assert.equal(await width(), Math.max(6, Math.min(24, longest)) + 2);
+    const x = await edge();
+    const y = (await page.locator('#log').boundingBox()).y + 200;
+    await page.mouse.move(x, y);
+    await page.waitForSelector('#log.edge');
+    await page.mouse.down();
+    await page.mouse.move(x + 50, y, { steps: 4 });
+    await page.mouse.up();
+    assert.ok(Math.abs(await edge() - x - 50) < 2);
+    await page.mouse.dblclick(x + 50, y);
+    await page.waitForFunction((want) => Math.abs(document.querySelector('#log .who').getBoundingClientRect().right - want) < 1, x);
+  });
+
   await step('Module im eigenen Fenster', async () => {
     fs.writeFileSync(`${dir}/data/addons/probe.py`, "import hexchat\n__module_name__='Probe'\n__module_version__='1.0'\n__module_description__='Test'\n");
-    await page.click('#menubar >> text=Module');
+    await page.click('#menubar >> text=Bots');
+    await page.hover('#menubar >> text=Module');          // wechselt beim Darüberfahren
+    await page.waitForSelector('.popup >> text=Systeminfo');
+    await page.click('.popup >> text=Module verwalten');
     await page.click('dialog tr:has-text("probe.py") >> text=Laden');
     await page.waitForSelector('dialog tr:has-text("Probe") >> text=Entladen');
     await page.fill('dialog [placeholder^=Nick]', '#NGPre.Talk');

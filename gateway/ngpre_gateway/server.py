@@ -258,10 +258,12 @@ class Gateway:
                     core.add_script(name, text, True)
             except (ValueError, OSError) as exc:
                 raise Refused(str(exc))
+            core.load_scripts(int(msg.get("buffer", 0)), addons)
             self.emit({"ev": "commands", "commands": self.commands()})
         elif op == "sysinfo":
             return {"info": await sysinfo(core.addons)}
         elif op == "menus.reload":
+            core.load_scripts(int(msg.get("buffer", 0)))
             self.emit({"ev": "commands", "commands": self.commands()})
         elif op == "answer":
             core.asks.pop(int(msg["ask"]), None)

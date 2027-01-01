@@ -32,7 +32,7 @@ async function poll() {
   try { next = await api.call('spotify', { what: 'now', source: source() }); } catch { /* läuft nicht */ }
   if (!on) return;
   now = next?.title ? next : null;
-  why = now ? null : { text: next?.found ? 'Spotify ist offen, spielt aber nichts.' : next?.text || 'Spotify läuft auf diesem Rechner nicht.', players: next?.players || [] };
+  why = now ? null : { text: next?.found ? 'Spotify ist offen, es läuft gerade kein Titel.' : next?.text || 'Spotify läuft auf diesem Rechner nicht.', players: next?.found ? [] : next?.players || [] };
   at = Date.now();
   draw();
   plan(!now || now.slow ? 10000 : 3000);
@@ -60,7 +60,7 @@ function draw() {
 
 function fill() {
   if (!now) {
-    const text = [why.text, why.players.length ? `Andere Player: ${why.players.join(', ')}` : ''].filter(Boolean).join(' ');
+    const text = [why.text, why.players.length ? `Auf diesem Rechner offen: ${why.players.join(', ')}. Unter „Player einstellen“ kannst du davon einen wählen.` : ''].filter(Boolean).join(' ');
     if (card.key === text) return;
     card.key = text;
     card.replaceChildren(el('p', {}, text), el('button', { type: 'button', onclick: () => { hide(); hooks.setup(); } }, 'Player einstellen'));

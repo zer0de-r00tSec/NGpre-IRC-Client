@@ -89,6 +89,7 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: r
 #log { flex: 1; overflow-y: scroll; overflow-anchor: none; padding: 4px 0; user-select: text; outline: none;
   font: var(--size)/1.42 var(--font, "Cascadia Mono"), "Cascadia Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace; }
 .ln { display: grid; grid-template-columns: auto var(--nickcol, 15ch) 1fr; padding: 0 10px; }
+#log.edge, #log.edge * { cursor: col-resize; } #log.edge .who { border-color: var(--accent); }
 .ln:hover { background: var(--bg2); }
 .ln time { color: var(--dim); padding-right: 10px; }
 .ln .who { text-align: right; padding-right: 9px; margin-right: 9px; border-right: 1px solid var(--line); overflow: hidden;
