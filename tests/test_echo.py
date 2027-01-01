@@ -94,7 +94,7 @@ def test_user_list_modes_lag_name_and_modules(pair):
     users = {u["nick"]: u["prefix"] for u in anna.ask("users", buffer=lobby)["users"]}
     assert users == {"anna": "@", "bernd": ""}
     anna.ask("input", buffer=lobby, text="/sysinfo client")
-    assert "NGpre-IRC-Client 0.4.3" in anna.line("Client")["text"]
+    assert "NGpre-IRC-Client 0.4.4" in anna.line("Client")["text"]
     anna.ask("input", buffer=lobby, text="/setkey #extra cbc:geheim")
     anna.line("Stored key for #extra")
     state = anna.ask("modules")
@@ -143,6 +143,10 @@ def test_package_scripts_run_without_a_load_command(pair):
             assert time.time() < end, "script is not running"
             anna.ask("input", buffer=lobby, text="/pakettest")
             time.sleep(.3)
+    anna.ask("input", buffer=lobby, text="/unload checksum.so")
+    server = next(b["buffer"] for b in anna.state["open"] + [e for e in anna.seen if e["ev"] == "buffer.open"] if (b["kind"], b["network"]) == ("server", "Echo"))
+    where = [sum("Checksum plugin unloaded" in t for t in texts(anna, b)) for b in (lobby, server)]
+    assert where[0] == 0 and where[1] > 0                        # status goes to the server window
 
 
 def test_restart_is_quiet_and_keeps_fish(pair):

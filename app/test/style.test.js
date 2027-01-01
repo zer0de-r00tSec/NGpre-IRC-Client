@@ -12,7 +12,7 @@ test('Stil: nur Bekanntes kommt durch', () => {
   const png = 'data:image/png;base64,iVBORw0KGgo=';
   const s = checkStyle({ format: 'ngpre-stil', font: 'Fira Code', uiFont: 'x"; } body{', colors: { bg: '#112233', fg: 'url(http://x)', boese: '#000000' },
     image: png, imageName: 'a\nb.png', zoom: 9999, x: -4, panel: 900, opacity: 1, fit: 'quatsch', extra: 1 });
-  assert.deepEqual(s, { format: 'ngpre-stil', version: 1, theme: 'auto', font: 'Fira Code', uiFont: '', colors: { bg: '#112233' }, image: png, imageName: 'ab.png', fit: 'cover', zoom: 400, x: 0, y: 50, panel: 100, veil: 0, opacity: 30 });
+  assert.deepEqual(s, { format: 'ngpre-stil', version: 1, theme: 'auto', font: 'Fira Code', uiFont: '', colors: { bg: '#112233' }, image: png, imageName: 'ab.png', fit: 'cover', zoom: 400, x: 0, y: 50, veil: 0, opacity: 30 });
   assert.equal(checkStyle({ format: 'ngpre-stil', image: 'https://example.org/x.png' }).image, '');
   assert.equal(checkStyle({ format: 'ngpre-stil', image: 'data:image/svg+xml;base64,AAAA' }).image, '');
   assert.throws(() => checkStyle({ colors: {} }));

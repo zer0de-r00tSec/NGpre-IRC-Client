@@ -744,7 +744,7 @@ async function install() {
       const on = new Set((await req('modules')).modules.map((m) => m.file));
       missing = addons.filter((file) => !on.has(file));
     }
-    if (missing.length) throw new Error(`Menüs installiert, aber nicht geladen: ${missing.join(', ')}. Der Grund steht im Chatfenster.`);
+    if (missing.length) throw new Error(`Menüs installiert, aber nicht geladen: ${missing.join(', ')}. Der Grund steht im Server-Fenster.`);
     note('Erweiterung installiert.');
   } catch (ex) { fail(ex); }
 }

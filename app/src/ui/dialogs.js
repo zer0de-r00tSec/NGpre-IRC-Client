@@ -254,10 +254,10 @@ function mini() {
   active.style.background = 'var(--accent-bg)';
   const hit = line(part('irc3', '<Patrick> '), 'zer0: schau mal hier');
   hit.style.background = 'color-mix(in srgb, var(--hl) 14%, transparent)';
-  return el('div.mini', { 'aria-hidden': 'true' }, el('div.wall'),
+  return el('div.mini', { 'aria-hidden': 'true' },
     el('div.bar', {}, el('span', {}, 'NGpre'), el('span', {}, 'Ansicht'), el('span', {}, 'Server'), part('dim', 'Nebentext'), el('b', {}, 'Knopf')),
     el('div.side', {}, el('span', {}, 'Netz'), active, part('msg', '#neue'), part('hl', '#erwähnt')),
-    el('div.text', {}, line(part('dim', '20:15 '), part('irc2', '<zer0> '), 'Hallo zusammen ', part('accent', 'https://ngp.re')), hit,
+    el('div.text', {}, el('div.wall'), line(part('dim', '20:15 '), part('irc2', '<zer0> '), 'Hallo zusammen ', part('accent', 'https://ngp.re')), hit,
       line(part('irc6', '* Anna betritt den Channel')), line(part('bad', 'Warnung')), line(...IRC.map(([key]) => part(key, '■ ')))),
     el('div.side.r', {}, part('dim', '3 Nutzer'), el('span', {}, '@zer0'), part('dim', '+Anna')),
     el('div.foot', {}, el('span', {}, 'Textzeile')));
@@ -276,11 +276,11 @@ export function look(config) {
     }), label);
     const font = (key) => { const i = text(now[key], { placeholder: 'Standard' }); i.addEventListener('change', () => change({ [key]: i.value.trim() })); return fontBox(i); };
     const fit = el('select', { onchange: (e) => { change({ fit: e.target.value, zoom: 100, x: 50, y: 50 }); draw(); } },
-      [['contain', 'Ganzes Bild zeigen'], ['cover', 'Fenster füllen (schneidet ab)'], ['stretch', 'Strecken'], ['center', 'Echte Größe'], ['tile', 'Kacheln']].map(([value, l]) => el('option', { value }, l)));
+      [['contain', 'Ganzes Bild zeigen'], ['cover', 'Chat füllen (schneidet ab)'], ['stretch', 'Strecken'], ['center', 'Echte Größe'], ['tile', 'Kacheln']].map(([value, l]) => el('option', { value }, l)));
     fit.value = now.fit;
     const about = el('span.hint', {}, now.image ? now.imageName || 'Bild' : 'Kein Bild gewählt');
     if (now.image) imageSize(now.image).then((z) => { if (z) about.append(` (${z.w} × ${z.h})`); });
-    const cut = el('button', { type: 'button', hidden: true, title: 'Der Rand ist einfarbig oder durchsichtig. Ohne ihn füllt das Motiv das Fenster.' }, 'Leeren Rand abschneiden');
+    const cut = el('button', { type: 'button', hidden: true, title: 'Der Rand ist einfarbig oder durchsichtig. Ohne ihn füllt das Motiv den Chat.' }, 'Leeren Rand abschneiden');
     const { image } = now;
     if (image) {
       findMargins(image).then((m) => {
@@ -298,13 +298,13 @@ export function look(config) {
         async onclick() {
           try {
             const file = await api.call('style.image');
-            if (file) { change({ image: file.image, imageName: file.name, fit: now.image ? now.fit : 'contain', zoom: 100, x: 50, y: 50, panel: now.panel === 100 ? 75 : now.panel }); draw(); }
+            if (file) { change({ image: file.image, imageName: file.name, fit: now.image ? now.fit : 'contain', zoom: 100, x: 50, y: 50 }); draw(); }
           } catch (ex) { $('#dialog .error').textContent = ex.message; }
         },
       }, now.image ? 'Anderes Bild' : 'Bild wählen'),
-      now.image && el('button', { type: 'button', onclick: () => { change({ image: '', imageName: '', panel: 100, veil: 0 }); draw(); } }, 'Bild entfernen'), now.image && cut, about),
+      now.image && el('button', { type: 'button', onclick: () => { change({ image: '', imageName: '', veil: 0 }); draw(); } }, 'Bild entfernen'), now.image && cut, about),
       now.image && el('div.cols', {}, field('Anpassen', fit), field('Größe', range('zoom', now.fit === 'cover' || now.fit === 'stretch' ? 100 : 10, 400)), field('Links bis rechts', range('x', 0)), field('Oben bis unten', range('y', 0)),
-        field('Bild im Chat abschwächen (ganz links: volle Farben)', range('veil', 0)), field('Leisten über dem Bild (ganz rechts: deckend)', range('panel', 0))),
+        field('Bild im Chat abschwächen (ganz links: volle Farben)', range('veil', 0))),
       style.canFade && field('Deckkraft des ganzen Fensters', range('opacity', 30)),
     ].filter(Boolean));
   };

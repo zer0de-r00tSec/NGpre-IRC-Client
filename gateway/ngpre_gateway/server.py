@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import secrets
 import ssl
 import time
@@ -16,6 +17,8 @@ from .crypto import check_password, hash_password
 from .menus import add_menus, load_menus
 from .sysinfo import sysinfo
 from .store import Store, token_hash
+
+MODULE_COMMAND = re.compile(r"/(?:load|unload|reload) +[^-\s].*", re.I)      # "/load -e" runs a file in this window
 
 log = logging.getLogger("ngpre.server")
 PROTOCOL = 1
@@ -206,7 +209,10 @@ class Gateway:
             text = msg["text"]
             if not isinstance(text, str):
                 raise Refused("Text fehlt")
-            if not core.send({"op": "input", "sid": self._sid(msg), "text": text, "plain": msg.get("plain") is True}):
+            sid, plain = self._sid(msg), msg.get("plain") is True
+            if not plain and MODULE_COMMAND.fullmatch(text):
+                sid = core.status_sid(sid)
+            if not core.send({"op": "input", "sid": sid, "text": text, "plain": plain}):
                 raise Refused("Der IRC-Kern startet gerade neu.")
         elif op == "history":
             return store.history(int(msg["buffer"]), int(msg.get("before", 0)), int(msg.get("after", 0)),

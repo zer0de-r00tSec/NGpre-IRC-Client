@@ -30,7 +30,6 @@
 </section>
 
 <section id="main" hidden>
-  <div class="wall"></div>
   <div id="top"><nav id="menubar" role="menubar"></nav><div id="player" hidden></div></div>
   <div id="banner" role="status" hidden></div>
   <div id="panes">
@@ -44,7 +43,7 @@
         <label><input type="checkbox" checked> nur hier</label>
         <button type="button" data-do="close">Schließen</button>
       </div>
-      <div id="log" tabindex="-1" role="log"></div>
+      <div id="chat"><div class="wall"></div><div id="log" tabindex="-1" role="log"></div></div>
       <button id="tobottom" hidden>Zum Ende</button>
       <form id="entry">
         <button type="button" id="nick" title="Nick ändern"></button>

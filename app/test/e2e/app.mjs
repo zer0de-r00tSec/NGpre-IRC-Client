@@ -173,7 +173,7 @@ try {
     await page.waitForSelector('.msg:has-text("User defined commands")');
     await page.click('#menubar >> text=Hilfe');
     await page.click('.popup >> text=Über');
-    await page.waitForSelector('dialog:has-text("App 0.4.3, Docker 0.4.3")');
+    await page.waitForSelector('dialog:has-text("App 0.4.4, Docker 0.4.4")');
     assert.ok(await page.evaluate(() => document.querySelector('.about img').naturalWidth > 0));
     await page.click('dialog >> text=Schließen');
     await page.click('.user:has-text("peer")', { button: 'right' });
@@ -186,7 +186,7 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForSelector('dialog', { state: 'hidden' });
     peer.write('PRIVMSG zero :\x01VERSION\x01\r\n');
-    await heard(/VERSION NGpre-IRC-Client 0\.4\.3/);
+    await heard(/VERSION NGpre-IRC-Client 0\.4\.4/);
     assert.equal(await page.inputValue('#input'), '');
   });
 
@@ -314,8 +314,8 @@ try {
     await page.waitForSelector('dialog', { state: 'hidden' });
     assert.equal(await v('--accent'), '#ff00aa');
     assert.equal(await v('--font'), '"DejaVu Serif"');
-    assert.deepEqual(await page.evaluate(() => { const w = document.querySelector('#main > .wall'); return [w.style.backgroundSize, w.clientWidth === innerWidth, w.clientHeight === innerHeight]; }), ['contain', true, true]);
-    assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('main')).backgroundColor), /(, 0|\/ 0)\)$/, 'kein Schleier über dem Bild im Chat');
+    assert.deepEqual(await page.evaluate(() => { const w = document.querySelector('#chat > .wall'); const l = document.querySelector('#log'); return [w.style.backgroundSize, w.clientWidth === l.offsetWidth, w.clientHeight === l.offsetHeight]; }), ['contain', true, true]);
+    assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('#log')).backgroundColor), /(, 0|\/ 0)\)$/, 'kein Schleier über dem Bild im Chat');
     await shot(page, '8-bild');
     // Fenster füllen: ein breites, kurzes Motiv mit viel leerem Rand
     const art = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 1000; c.height = 800; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 1000, 800); for (let i = 0; i < 20; i += 1) { g.fillStyle = i % 2 ? '#0f0' : '#0a0'; g.fillRect(i * 50, 0, 50, 200); } return c.toDataURL('image/png'); });
@@ -330,12 +330,14 @@ try {
     await page.click('dialog >> text=Speichern');
     await page.waitForSelector('dialog', { state: 'hidden' });
     await shot(page, '15-fuellen');
-    const green = await ui.app.evaluate(async ({ BrowserWindow }) => {
+    const area = await page.evaluate(() => { const r = document.querySelector('#chat').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
+    const green = await ui.app.evaluate(async ({ BrowserWindow }, [l, t, r, b]) => {
       const img = await BrowserWindow.getAllWindows()[0].webContents.capturePage();
-      const { width, height } = img.getSize(); const b = img.toBitmap();
-      return [[3, 0.3], [3, 0.97], [0.85, 0.6], [0.995, 0.3], [0.995, 0.97]].map(([x, y]) => { const i = (Math.floor(y * height) * width + (x > 1 ? x : Math.floor(x * width))) * 4; return b[i + 1] > b[i] + 15 && b[i + 1] > b[i + 2] + 15; });
-    });
-    assert.deepEqual(green, [true, true, true, true, true], 'das Bild reicht bis in jede Ecke');
+      const { width } = img.getSize(); const k = width / BrowserWindow.getAllWindows()[0].getContentSize()[0]; const d = img.toBitmap();
+      const at = (x, y) => { const i = (Math.floor(y * k) * width + Math.floor(x * k)) * 4; return d[i + 1] > d[i] + 15 && d[i + 1] > d[i + 2] + 15; };
+      return [[l + 3, t + 3], [r - 20, t + 3], [l + 3, b - 3], [r - 20, b - 3], [l - 20, b - 9], [r + 20, b - 9], [l + 90, t - 4], [l + 9, b + 3]].map(([x, y]) => at(x, y));
+    }, area);
+    assert.deepEqual(green, [true, true, true, true, false, false, false, false], 'das Bild füllt den Chat und sonst nichts');
     await open();
     await page.click('dialog >> text=Zurücksetzen');
     await page.click('dialog >> text=Speichern');
@@ -423,7 +425,10 @@ try {
     await page.click('.popup >> text=Erweiterung installieren');
     await page.click('dialog >> text="Installieren"');
     await page.waitForSelector('#menubar >> text=Paketmenü');
+    assert.equal(await page.locator('.msg:has-text("paket geladen")').count(), 0);
+    await page.click('.tab.server');                       // Meldungen der Module stehen im Server-Fenster
     await page.waitForSelector('.msg:has-text("paket geladen")');
+    await page.click('.tab:has-text("#NGPre.Talk")');
   });
 
   await step('Verlauf lädt beim Hochscrollen nach und bleibt an der Stelle', async () => {

@@ -1,7 +1,7 @@
 {
   "name": "ngpre-irc-client",
   "productName": "NGpre-IRC-Client",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "Desktop-App für den NGpre-IRC-Client im Docker",
   "author": "zer0",
   "license": "GPL-2.0-or-later",

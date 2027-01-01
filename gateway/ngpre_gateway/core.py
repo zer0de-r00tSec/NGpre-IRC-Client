@@ -165,6 +165,10 @@ class Core:
     def server_sid(self, network: str) -> int:
         return next((sid for sid, s in self.sessions.items() if s["network"] == network and s["kind"] == "server"), 0)
 
+    def status_sid(self, sid: int) -> int:
+        """The server window for this window; messages about modules belong there."""
+        return self.server_sid(self.sessions[sid]["network"]) or sid if sid in self.sessions else sid
+
     def _handle(self, ev: dict[str, Any], reconnect: set[str] | None) -> None:
         kind = ev["ev"]
         if kind == "hello":
@@ -278,8 +282,8 @@ class Core:
 
     def load_scripts(self, buffer: int = 0, renew: Iterable[str] = ()) -> None:
         """Load every script in data/addons that is not running yet; renew restarts changed ones."""
-        sid = self.sid_for(buffer) or next(iter(self.sessions), None)   # where the output shows up
-        if sid is None:
+        sid = self.status_sid(self.sid_for(buffer) or next(iter(self.sessions), 0))
+        if not sid:
             return
         for name in sorted(p.name for p in self.addons.iterdir() if p.suffix in SCRIPTS):
             on = any(Path(m["file"] or "").name == name for m in self.modules)
