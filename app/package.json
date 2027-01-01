@@ -1,7 +1,7 @@
 {
   "name": "ngpre-irc-client",
   "productName": "NGpre-IRC-Client",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Desktop-App für den NGpre-IRC-Client im Docker",
   "author": "zer0",
   "license": "GPL-2.0-or-later",
@@ -59,5 +59,8 @@
       "category": "public.app-category.social-networking"
     }
   },
-  "repository": "github:zer0de-r00tSec/NGpre-IRC-Client"
+  "repository": "github:zer0de-r00tSec/NGpre-IRC-Client",
+  "dependencies": {
+    "systeminformation": "^6.8.1"
+  }
 }

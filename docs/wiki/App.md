@@ -29,11 +29,19 @@ Textzeile und die Stelle ist markiert. Befehle aus der Menüleiste stehen erst i
 
 ## Aussehen
 
-Unter **NGpre > Einstellungen** stehen Schriftart, Laganzeige, Nickliste und Channelmodi. **Farben und Hintergrund** ändert
-jede Farbe, setzt ein Hintergrundbild und macht das Fenster unter Windows und macOS durchsichtig. Der Stil gilt für das
-Gerät und lässt sich als `.ngpre-stil` exportieren und importieren.
+Unter **NGpre > Einstellungen** stehen Schriftart, Laganzeige, Nickliste, Channelmodi und der eigene Nick. **Farben und
+Hintergrund** ändert jede Farbe mit Vorschau und setzt ein Hintergrundbild: ganz zeigen, füllen, strecken oder kacheln, dazu
+Größe und Position. Der Stil gilt für das Gerät und lässt sich als `.ngpre-stil` exportieren und importieren.
 
 ## Spotify
 
-`/np` schreibt den laufenden Titel in den Channel, `/play`, `/pause`, `/skip` und `/prev` steuern Spotify. Das läuft in der
-App, also auf dem Rechner, an dem du sitzt.
+Läuft Spotify auf dem Rechner, an dem du sitzt, erscheint oben rechts ein kleiner Player. Beim Darüberfahren zeigt er Cover
+und Album; das Cover lädt die App von Spotify. `/np` schreibt den Titel in den Chat, `/play`, `/pause`, `/skip` und `/prev`
+steuern. Die Ansage baust du dir in den Einstellungen selbst, zum Beispiel `/me hört {titel}[ von {interpret}]`. Unter Windows
+gibt es kein Cover und kein Album.
+
+## Systeminfo
+
+`/sysinfo` schreibt Prozessor, Speicher, Grafik und mehr in den Chat, `/sysinfo -e` zeigt es nur dir. Was drinsteht, wie es
+aussieht und ob es um deinen Rechner oder den Docker-Server geht, stellst du unter **Nutzer > Systeminfo** ein. Rechnername,
+Adressen und Seriennummern sind nie dabei.

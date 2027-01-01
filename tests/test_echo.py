@@ -33,6 +33,7 @@ def pair(tmp_path_factory):
                                       stdout=(d / "log").open("w"), stderr=subprocess.STDOUT))
         wait_port(port)
         app = App(port, password=PASSWORD)
+        app.port = port
         if not any(b["name"] == "#lobby" for b in app.state["open"]):
             app.wait(lambda e: e["ev"] == "buffer.open" and e["name"] == "#lobby")
         apps.append(app)
@@ -90,9 +91,52 @@ def test_user_list_modes_lag_name_and_modules(pair):
     users = {u["nick"]: u["prefix"] for u in anna.ask("users", buffer=lobby)["users"]}
     assert users == {"anna": "@", "bernd": ""}
     anna.ask("input", buffer=lobby, text="/sysinfo client")
-    assert "NGpre-IRC-Client 0.3.0" in anna.line("Client")["text"]
+    assert "NGpre-IRC-Client 0.4.0" in anna.line("Client")["text"]
     anna.ask("input", buffer=lobby, text="/setkey #extra cbc:geheim")
     anna.line("Stored key for #extra")
     state = anna.ask("modules")
     assert {"FiSHLiM", "Sysinfo"} <= {m["name"] for m in state["modules"]}
     assert {"target": "#extra", "mode": "CBC"} in state["fish"] and "geheim" not in json.dumps(state)
+
+
+def test_modules_unload_upload_and_sysinfo(pair):
+    anna, _, _ = pair
+    lobby = anna.buffer("#lobby")
+    run = lambda text: anna.ask("input", buffer=lobby, text=text)
+    def until(check):
+        for _ in range(40):
+            state = anna.ask("modules")
+            if check({m["file"] for m in state["modules"]}, state):
+                return state
+            time.sleep(0.1)
+        raise AssertionError(state)
+    for name in ("checksum.so", "sysinfo.so", "fishlim.so", "lua.so", "python.so"):
+        run(f"/unload {name}")
+        path, = until(lambda on, st: name not in on and len(st["builtin"]) == 1)["builtin"]
+        run(f"/load {path}")
+        until(lambda on, st: name in on and not st["builtin"])
+        run(f"/reload {name}")
+        until(lambda on, st: name in on)
+    script = {"name": "neu.py", "text": "import hexchat\n__module_name__='Neu'\n__module_version__='1'\n__module_description__='x'\n"}
+    assert not anna.ask("addon.add", **script).get("exists")
+    assert anna.ask("addon.add", **script)["exists"]
+    run("/load neu.py")
+    until(lambda on, st: "neu.py" in on)
+    for bad in ("../x.py", "x.so", "a b.py"):
+        assert not anna.ask("addon.add", name=bad, text="")["ok"]
+    info = anna.ask("sysinfo")["info"]
+    assert info["cpu"]["threads"] and info["mem"]["total"] > info["mem"]["used"] > 0 and info["uptime"]
+
+
+def test_each_network_disconnects_alone(pair):
+    anna, _, _ = pair
+    net = anna.state["config"]["networks"][0]
+    anna.ask("config.set", networks=[{**net, "old_name": "Echo"}, {**net, "name": "Zwei", "channels": ["#zwei"], "nick": "anna2"}])
+    anna.ask("connect", network="Zwei")
+    anna.wait(lambda e: e["ev"] == "buffer.open" and e["name"] == "#zwei")
+    anna.ask("disconnect", network="Echo")
+    anna.wait(lambda e: e["ev"] == "server" and e.get("connected") is False)
+    anna.ask("input", buffer=anna.buffer("#zwei"), text="bin noch da")
+    assert any("bin noch da" in t for t in texts(anna, anna.buffer("#zwei"), 1))
+    online = {s["network"]: bool(s.get("connected")) for s in App(anna.port, password=PASSWORD).state["servers"]}
+    assert online == {"Echo": False, "Zwei": True}

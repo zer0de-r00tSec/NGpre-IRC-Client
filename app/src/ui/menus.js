@@ -10,11 +10,6 @@ export const COMMANDS = {
     c('Topic ändern', '/topic <text>'), c('Modi ändern', '/mode <modi>'), c('Einladen', '/invite <nick>'),
     c('Channelliste', '/list'), c('Banliste', '/banlist'),
   ],
-  user: [
-    c('Privat schreiben', '/query <nick>'), c('Nachricht', '/msg <nick> <text>'), c('Notice', '/notice <nick> <text>'),
-    c('Whois', '/whois <nick>'), c('Whowas', '/whowas <nick>'), c('Ping', '/ping <nick>'),
-    c('Ignorieren', '/ignore <nick>!*@* ALL'), c('Nicht mehr ignorieren', '/unignore <nick>!*@*'),
-  ],
   self: [
     c('Nick ändern', '/nick <nick>'), c('Aktion', '/me <text>'), c('Abwesend', '/away <grund>'), c('Wieder da', '/back'),
   ],
@@ -22,8 +17,10 @@ export const COMMANDS = {
     c('Topic verschlüsselt', '/topic+ <text>'), c('Notice verschlüsselt', '/notice+ <ziel> <text>'), c('Gespeicherte Schlüssel', '/fishlim'),
   ],
   nick: [
-    c('Privat schreiben', '/query %s'), c('Whois', '/whois %s %s'), c('Notice', '/notice %s <text>'),
-    c('Ping', '/ping %s'), c('Version', '/ctcp %s VERSION'), c('Ignorieren', '/ignore %s!*@* ALL'), c('FiSH-Schlüssel tauschen', '/keyx %s'),
+    c('Privat schreiben', '/query %s'), c('Nachricht', '/msg %s <text>'), c('Notice', '/notice %s <text>'),
+    c('Whois', '/whois %s %s'), c('Whowas', '/whowas %s'),
+    c('Ping', '/ping %s'), c('Version', '/ctcp %s VERSION'), c('Ignorieren', '/ignore %s!*@* ALL'),
+    c('Nicht mehr ignorieren', '/unignore %s!*@*'), c('FiSH-Schlüssel tauschen', '/keyx %s'),
   ],
   op: [
     c('Op geben', '/op %s'), c('Op nehmen', '/deop %s'), c('Voice geben', '/voice %s'), c('Voice nehmen', '/devoice %s'),
@@ -34,7 +31,7 @@ export const COMMANDS = {
 export const SLASH = [...new Set(Object.values(COMMANDS).flat().map((x) => x.cmd.split(' ')[0]).concat(
   ['/ctcp', '/discon', '/server', '/newserver', '/say', '/quote', '/clear', '/set', '/lastlog', '/names', '/who', '/allserv',
     '/allchan', '/help', '/close', '/dcc', '/exec', '/quit', '/reconnect', '/wallops', '/echo',
-    '/setkey', '/delkey', '/keyx', '/load', '/unload', '/reload', '/np', '/skip', '/prev', '/play', '/pause']))].sort();
+    '/setkey', '/delkey', '/keyx', '/load', '/unload', '/reload', '/np', '/skip', '/prev', '/play', '/pause', '/sysinfo']))].sort();
 
 // ---------- Menüs aus YAML ----------
 /** Setzt %s (Nick) und %c (Channel) ein; ohne Wert bleibt ein Platzhalter zum Ausfüllen. */

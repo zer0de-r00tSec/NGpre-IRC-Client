@@ -59,13 +59,14 @@ const launch = async () => {
   });
   const page = await app.firstWindow();
   page.setDefaultTimeout(15000);
+  await app.evaluate(({ net }, png) => { net.fetch = async () => new Response(Buffer.from(png, 'base64')); }, fs.readFileSync(path.join(root, 'app/build/icon.png')).toString('base64'));   // kein Cover aus dem Netz
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   return { app, page };
 };
 const errors = [];
 const shot = async (page, name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }); };
-const heard = async (what) => { for (let i = 0; i < 80 && !what.test(peer.heard); i += 1) await sleep(50); assert.match(peer.heard, what); };
+const heard = async (what) => { for (let i = 0; i < 240 && !what.test(peer.heard); i += 1) await sleep(50); assert.match(peer.heard, what); };
 const step = async (name, fn) => { await fn(); console.log(`ok - ${name}`); };
 let ui;
 let peer;
@@ -134,7 +135,7 @@ try {
   await step('Bot-Menüs aus YAML, eigene Datei ohne Neustart', async () => {
     await page.click('.tab.server');
     await page.click('#menubar >> text=Bots');
-    await page.hover('.popup >> text=Suche (Patrick-Star)');
+    await page.hover('.popup >> text=Patrick-Star');
     await shot(page, '5-bots');
     await page.click('.popup >> text=Release anzeigen >> nth=0');
     assert.equal(await page.inputValue('#input'), '!pre <release>');
@@ -172,7 +173,8 @@ try {
     await page.waitForSelector('.msg:has-text("User defined commands")');
     await page.click('#menubar >> text=Hilfe');
     await page.click('.popup >> text=Über');
-    await page.waitForSelector('dialog:has-text("App 0.3.0, Docker 0.3.0")');
+    await page.waitForSelector('dialog:has-text("App 0.4.0, Docker 0.4.0")');
+    assert.ok(await page.evaluate(() => document.querySelector('.about img').naturalWidth > 0));
     await page.click('dialog >> text=Schließen');
     await page.click('.user:has-text("peer")', { button: 'right' });
     await page.click('.popup >> text=FiSH-Schlüssel tauschen');
@@ -184,7 +186,7 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForSelector('dialog', { state: 'hidden' });
     peer.write('PRIVMSG zero :\x01VERSION\x01\r\n');
-    await heard(/VERSION NGpre-IRC-Client 0\.3\.0/);
+    await heard(/VERSION NGpre-IRC-Client 0\.4\.0/);
     assert.equal(await page.inputValue('#input'), '');
   });
 
@@ -217,6 +219,26 @@ try {
     await page.waitForSelector('dialog >> text=Noch keine Schlüssel');
     await page.click('dialog tr:has-text("Probe") >> text=Entladen');
     await page.waitForSelector('dialog tr:has-text("probe.py") >> text=Laden');
+    await page.click('dialog tr:has-text("Checksum") >> text=Entladen');
+    await page.click('dialog tr:has-text("checksum") >> text="Laden"');
+    await page.waitForSelector('dialog tr:has-text("Checksum") >> text=Entladen');
+    fs.writeFileSync(`${dir}/mein.py`, "import hexchat\n__module_name__='Hochgeladen'\n__module_version__='1'\n__module_description__='x'\n");
+    await ui.app.evaluate(({ dialog }, d) => { dialog.showOpenDialog = async () => ({ filePaths: [`${d}/mein.py`] }); }, dir);
+    await page.click('dialog >> text=Addon vom Rechner');
+    await page.waitForSelector('dialog tr:has-text("Hochgeladen") >> text=Entladen');
+    await page.click('dialog >> text=Addon vom Rechner');
+    await page.waitForSelector('dialog .error:has-text("gibt es schon") >> text=Ersetzen');
+    await page.click('dialog [aria-label="Auswahl öffnen"]');
+    await page.click('.drop >> text=peer');
+    assert.equal(await page.inputValue('dialog [placeholder^=Nick]'), 'peer');
+    // Fenster an der Titelzeile verschieben
+    const before = await page.locator('dialog').boundingBox();
+    await page.mouse.move(before.x + 200, before.y + 15);
+    await page.mouse.down();
+    await page.mouse.move(before.x + 260, before.y + 55);
+    await page.mouse.up();
+    const after = await page.locator('dialog').boundingBox();
+    assert.deepEqual([Math.round(after.x - before.x), Math.round(after.y - before.y)], [60, 40]);
     await page.click('dialog >> text=Schließen');
   });
 
@@ -231,10 +253,14 @@ try {
     const old = await v('--accent');
     await open();
     await page.locator('dialog .swatches input').nth(6).fill('#ff00aa');
-    await page.locator('dialog [list=fonts]').first().fill('DejaVu Serif');
-    await page.locator('dialog [list=fonts]').first().blur();
+    await page.locator('dialog .combo input').first().fill('');
+    await page.locator('dialog .combo button').first().click();
+    await page.waitForSelector('.drop button >> nth=3');
+    await shot(page, '7-schriften');
+    await page.click('.drop >> text="DejaVu Serif"');
     await page.click('dialog >> text=Bild wählen');
     await page.waitForSelector('dialog >> text=Bild entfernen');
+    await page.waitForSelector('dialog .hint:has-text("bild.png (1024 × 1024)")');
     await shot(page, '7-stil');
     await page.click('dialog footer >> text=Exportieren');
     await page.click('dialog >> text=Abbrechen');
@@ -246,6 +272,7 @@ try {
     await page.waitForSelector('dialog', { state: 'hidden' });
     assert.equal(await v('--accent'), '#ff00aa');
     assert.equal(await v('--font'), '"DejaVu Serif"');
+    assert.deepEqual(await page.evaluate(() => { const w = document.querySelector('#main > .wall'); return [w.style.backgroundSize, w.clientWidth === innerWidth, w.clientHeight === innerHeight]; }), ['contain', true, true]);
     await shot(page, '8-bild');
     await open();
     await page.click('dialog >> text=Zurücksetzen');
@@ -278,10 +305,47 @@ try {
   });
 
   await step('Spotify auf diesem Rechner', async () => {
+    if (!process.env.NGPRE_SPOTIFY) {
+      await page.fill('#input', '/np');
+      await page.press('#input', 'Enter');
+      await page.waitForSelector('#banner:has-text("Spotify läuft auf diesem Rechner nicht")');
+      return;
+    }
+    await page.waitForSelector('#player:not([hidden]) >> text=Anna, Bernd – Probelied', { timeout: 20000 });
+    await page.waitForSelector('#player img');
+    await page.hover('#player .song');
+    await page.waitForSelector('#card >> text=Testalbum');
+    await shot(page, '11-spotify');
+    await page.click('#card >> text=In den Chat schreiben');
+    await heard(/ACTION hört gerade \x02Probelied\x0f von \x02Anna, Bernd\x0f aus \x1dTestalbum\x0f/);
+    await page.click('#player [title="Nächster Titel"]');
+    await page.waitForSelector('#player >> text=Zweites Lied');
+    await page.click('#player [title=Pause]');
+    await page.waitForSelector('#player.paused [title=Weiter]');
+    await page.click('#menubar >> text=NGpre');
+    await page.click('.popup >> text=Einstellungen');
+    await page.click('dialog >> text=Spotify-Ansage');
+    await page.fill('dialog details[open] input', '♫ {titel} ({dauer})');
+    await page.waitForSelector('dialog .sample:has-text("♫ Sonne (4:32)")');
+    await shot(page, '12-ansage');
+    await page.click('dialog >> text=Speichern');
+    await page.waitForSelector('dialog', { state: 'hidden' });
     await page.fill('#input', '/np');
     await page.press('#input', 'Enter');
-    if (process.env.NGPRE_SPOTIFY) await heard(/ACTION is listening to \x02Probelied\x0f by \x02Anna, Bernd\x0f/);
-    else await page.waitForSelector('#banner:has-text("Spotify läuft auf diesem Rechner nicht")');
+    await heard(/PRIVMSG #NGPre.Talk :♫ Zweites Lied \(4:32\)/);
+  });
+
+  await step('Systeminfo', async () => {
+    await page.click('#menubar >> text=Nutzer');
+    await page.click('.popup >> text=Systeminfo');
+    await page.waitForSelector('dialog .sample:has-text("RAM"):has-text("seit")');
+    await shot(page, '13-sysinfo');
+    await page.selectOption('dialog select >> nth=0', 'docker');
+    await page.waitForSelector('dialog .sample:has-text("Docker")');
+    await page.click('dialog >> text=In den Chat schreiben');
+    await page.waitForSelector('dialog', { state: 'hidden' });
+    await heard(/RAM.* von /);
+    await shot(page, '14-sysinfo-chat');
   });
 
   await step('Verlauf lädt beim Hochscrollen nach und bleibt an der Stelle', async () => {

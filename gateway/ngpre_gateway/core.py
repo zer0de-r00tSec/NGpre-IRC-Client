@@ -6,6 +6,7 @@ import configparser
 import json
 import logging
 import os
+import re
 import socket
 from pathlib import Path
 from typing import Any, Callable
@@ -18,6 +19,7 @@ log = logging.getLogger("ngpre.core")
 KINDS = {1: "server", 2: "channel", 3: "query", 4: "notices", 5: "snotices"}
 LINE_LIMIT = 8 * 1024 * 1024
 SCRIPTS = (".py", ".lua")
+MAX_SCRIPT = 512 * 1024
 # events the app gets as they are, apart from sid -> buffer
 PASS = {"typing", "clear", "beep", "flash", "focus", "input", "message", "open_url", "open_networks",
         "chanlist.start", "chanlist.item", "chanlist.end", "rawlog", "search", "dcc", "dcc.del", "ask",
@@ -36,6 +38,7 @@ class Core:
         self.stopping = False
         self.ready = asyncio.Event()
         self.version = ""
+        self.plugdir: Path | None = None        # where the built-in modules are
         self._reset()
 
     def _reset(self) -> None:
@@ -187,6 +190,10 @@ class Core:
                 self.emit(ev)
         elif kind == "modules":
             self.modules = ev["modules"]
+            for m in self.modules:
+                path = Path(m["file"] or "")
+                if path.suffix == ".so" and path.is_absolute() and path.parent != self.addons:
+                    self.plugdir = path.parent
             self.emit({"ev": "modules"})
         elif "sid" in ev:
             self._session_event(kind, ev)
@@ -247,15 +254,27 @@ class Core:
         loaded = [{**m, "own": Path(m["file"] or "").suffix in SCRIPTS, "file": Path(m["file"] or "").name}
                   for m in self.modules]
         names = {m["file"] for m in loaded}
+        builtin = sorted(str(p) for p in self.plugdir.glob("*.so") if p.name not in names) if self.plugdir else []
         files = sorted(p.name for p in self.addons.iterdir() if p.suffix in SCRIPTS and p.name not in names)
         keys = configparser.RawConfigParser(strict=False, interpolation=None, delimiters=("=",))
         try:
             keys.read_string((self.dir / "addon_fishlim.conf").read_text("utf-8", "replace"))
         except (OSError, configparser.Error):
             pass
-        return {"modules": loaded, "files": files,
+        return {"modules": loaded, "files": files, "builtin": builtin,
                 "fish": [{"target": s.replace("~", "[").replace("!", "]"), "mode": "CBC" if keys.get(s, "mode", fallback="1") == "2" else "ECB"}
                          for s in keys.sections()]}
+
+    def add_script(self, name: Any, text: Any, replace: bool) -> None:
+        """Store a script from the app in data/addons."""
+        if not isinstance(name, str) or not re.fullmatch(r"[\w][\w.+-]{0,80}\.(py|lua)", name):
+            raise ValueError("Nur .py- und .lua-Dateien ohne Leerzeichen im Namen.")
+        if not isinstance(text, str) or len(text.encode()) > MAX_SCRIPT:
+            raise ValueError("Das Skript ist größer als 512 KB.")
+        path = self.addons / name
+        if path.exists() and not replace:
+            raise FileExistsError(f"{name} gibt es schon.")
+        write_private(path, text.encode())
 
     def snapshot(self) -> dict[str, Any]:
         return {"running": self.ready.is_set(), "version": self.version,

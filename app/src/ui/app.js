@@ -2,7 +2,10 @@ import { $, closeMenus, dialog, el, menuOpen, openMenu } from './dom.js';
 import * as D from './dialogs.js';
 import { complete, links, parse, sortUsers, strip, time } from './format.js';
 import { botItems, entries, COMMANDS, SLASH, words } from './menus.js';
+import { announce } from './announce.js';
+import { player } from './player.js';
 import { style } from './style.js';
+import { lines as infoLines, SYSINFO } from './sysinfo.js';
 
 const api = window.ngpre;
 const { req } = D;
@@ -108,6 +111,7 @@ function applyConfig(config) {
   $('#log').classList.toggle('notimes', !S.ui.times);
   drawUsers();
   drawHead();
+  player(S.ui.player, { post: () => local('/np'), fail });
 }
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (S.config) applyConfig(S.config); });
 
@@ -630,7 +634,7 @@ function fire(text) {
   if (/<[^>]+>/.test(text)) { insert(text); return; }
   const query = /^\/query (\S+)$/.exec(text);
   if (query) S.wanted = query[1].toLowerCase();
-  if (!spotify(text)) send(text);
+  if (!local(text)) send(text);
 }
 const cmds = (group, nick = '', now = Boolean(nick)) => COMMANDS[group].map(({ label, hint, cmd }) => ({
   label, hint, run: () => (now ? fire : insert)(cmd.replaceAll('%s', nick)),
@@ -638,11 +642,32 @@ const cmds = (group, nick = '', now = Boolean(nick)) => COMMANDS[group].map(({ l
 
 const SPOTIFY = [['Was läuft gerade (sendet an den Channel)', '/np'], ['Weiter', '/play'], ['Pause', '/pause'], ['Nächster Titel', '/skip'], ['Voriger Titel', '/prev']];
 /** Spotify läuft auf diesem Rechner und nicht im Docker, darum führt die App diese Befehle selbst aus. */
-function spotify(text) {
-  const what = /^\/(np|skip|prev|play|pause)\s*$/i.exec(text)?.[1].toLowerCase();
-  if (!what) return false;
+function spotify(what) {
   const buffer = S.active;
-  api.call('spotify', { what }).then((line) => line && ask('input', { buffer, text: `/me ${line}` })).catch(fail);
+  const run = what === 'np' ? api.call('spotify', { what: 'now' }).then((now) => {
+    if (!now.title) throw new Error('Spotify spielt gerade nichts.');
+    return req('input', { buffer, ...announce(S.ui.np, now) });
+  }) : api.call('spotify', { what });
+  run.catch(fail);
+}
+const loadInfo = (from) => (from === 'docker' ? req('sysinfo').then((r) => r.info) : api.call('sysinfo'));
+async function sendInfo(list, open) {
+  const b = active();
+  if (open && !['channel', 'query'].includes(b?.kind)) throw new Error('Dafür muss ein Channel oder eine Unterhaltung offen sein.');
+  for (const text of list) await req('input', open ? { buffer: b.id, text, plain: true } : { buffer: b.id, text: `/echo ${text}` });
+}
+const showSysinfo = () => D.sysinfo(S.config, { spans, load: loadInfo, send: sendInfo, version: () => S.appVersion });
+function sysinfo(args) {
+  const want = args.toLowerCase().split(/\s+/);
+  const pref = { ...SYSINFO, ...S.ui.sysinfo };
+  const open = !want.includes('-e') && ['channel', 'query'].includes(active()?.kind);
+  loadInfo(want.includes('docker') ? 'docker' : want.includes('pc') ? 'pc' : pref.from).then((i) => sendInfo(infoLines(i, pref, S.appVersion), open)).catch(fail);
+}
+/** Befehle, die diesen Rechner betreffen und darum nicht an den Docker gehen. */
+function local(text) {
+  const [, cmd, args = ''] = /^\/(np|skip|prev|play|pause|sysinfo)(?:\s+(.*))?$/is.exec(text.trim()) || [];
+  if (!cmd) return false;
+  if (cmd.toLowerCase() === 'sysinfo') sysinfo(args.trim()); else spotify(cmd.toLowerCase());
   return true;
 }
 
@@ -672,7 +697,7 @@ function applyCommands({ menus, errors }) {
   if (errors.length) fail(new Error(`Menü übersprungen. ${errors.join(' | ')}`));
 }
 const scriptMenu = (test, nick = '') => [...S.menus.values()].filter((m) => m.cmd && test(m)).map((m) => ({
-  label: m.label.replaceAll('_', ''), check: m.state, off: !m.enable, run: () => fire(`/${m.cmd.replaceAll('%s', nick)}`),
+  label: m.cmd === 'SYSINFO' ? 'Systeminfo …' : m.label.replaceAll('_', ''), check: m.state, off: !m.enable, run: m.cmd === 'SYSINFO' ? showSysinfo : () => fire(`/${m.cmd.replaceAll('%s', nick)}`),
 }));
 const isNickMenu = (m) => m.path.startsWith('$NICK');
 function nickMenu(nick) {
@@ -706,8 +731,7 @@ function toggle(key) { ask('config.set', { ui: { ...S.config.ui, [key]: !S.ui[ke
 const MENUBAR = [
   ['NGpre', () => [
     { label: 'Netze', hint: 'Strg+S', run: showNetworks },
-    { label: 'Nick und Name', run: () => D.identity(S.config) },
-    { label: 'Einstellungen', run: () => D.settings(S.config) },
+    { label: 'Einstellungen', run: () => D.settings(S.config, spans) },
     '-',
     { label: 'Docker-Passwort ändern', run: D.password },
     { label: 'Abmelden', run: () => api.call('logout', {}) },
@@ -717,6 +741,7 @@ const MENUBAR = [
     { label: 'Nickliste', check: S.ui.users, run: () => toggle('users') },
     { label: 'Channelmodi', check: S.ui.modes, run: () => toggle('modes') },
     { label: 'Laganzeige', check: S.ui.lag !== 'off', run: () => ask('config.set', { ui: { ...S.config.ui, lag: S.ui.lag === 'off' ? 'both' : 'off' } }) },
+    { label: 'Spotify-Player', check: S.ui.player, run: () => toggle('player') },
     { label: 'Uhrzeit', check: S.ui.times, run: () => toggle('times') },
     '-', { label: 'Schrift, Farben und Hintergrund', run: () => D.look(S.config) },
     { label: 'Menüs neu laden', run: () => ask('menus.reload') },
@@ -728,11 +753,11 @@ const MENUBAR = [
       return { label: `${n.name} ${on ? 'trennen' : 'verbinden'}`, run: () => ask(on ? 'disconnect' : 'connect', { network: n.name }) };
     }), '-', { label: 'Netze bearbeiten', run: showNetworks }]],
   ['Channel', () => cmds('channel')],
-  ['Nutzer', () => [...cmds('user'), '-', ...cmds('self'), { label: 'Spotify', items: SPOTIFY.map(([label, cmd]) => ({ label, hint: cmd, run: () => fire(cmd) })) }]],
+  ['Nutzer', () => [...cmds('self'), '-', { label: 'Systeminfo …', hint: '/sysinfo', run: showSysinfo }, { label: 'Spotify', items: SPOTIFY.map(([label, cmd]) => ({ label, hint: cmd, run: () => fire(cmd) })) }]],
   ['Module', null],
   ['Hilfe', () => [
     { label: 'Alle Befehle anzeigen', hint: '/help', help: 'Nur du siehst die Ausgabe', run: () => send('/help') },
-    { label: 'Hilfe zu einem Befehl', hint: '/help', run: () => insert('/help <befehl>') },
+    { label: 'Hilfe zu einem Befehl', hint: '/help <befehl>', run: () => insert('/help <befehl>') },
     { label: 'Projektseite', run: () => api.call('link', { url: 'https://github.com/zer0de-r00tSec/NGpre-IRC-Client' }) },
     { label: 'Über', run: about }]],
 ];
@@ -741,7 +766,8 @@ const showModules = () => D.modules(S, {
 });
 const about = () => dialog({
   title: 'NGpre-IRC-Client', okText: null, cancelText: 'Schließen',
-  body: [el('p', {}, `App ${S.appVersion}, Docker ${S.gateway || 'älter als 0.3'}`),
+  // Das Bild ist app/build/icon.png, dieselbe Datei wie für die Programme
+  body: [el('div.about', {}, el('img', { src: '../../build/icon.png', alt: '' }), el('p', {}, `App ${S.appVersion}, Docker ${S.gateway || 'älter als 0.3'}`)),
     el('p.hint', {}, `Eigener Fork: Der IRC-Kern stammt von ZoiteChat ${S.version} (Nachfolger von HexChat und XChat). Lizenz: GPL 2.0 oder neuer, ohne Gewährleistung.`),
     el('div.buttons', {}, ['https://github.com/zer0de-r00tSec/NGpre-IRC-Client', 'https://github.com/ZoiteChat/zoitechat'].map((url, i) => el('button', { type: 'button', onclick: () => api.call('link', { url }) }, i ? 'ZoiteChat' : 'Quelltext')))],
 });
@@ -782,7 +808,7 @@ async function submit() {
   const b = active();
   const text = input.value.replace(/\n+$/, '');
   if (!b || !text.trim() || S.offline) return;
-  if (spotify(text)) { input.value = ''; grow(); return; }
+  if (local(text)) { input.value = ''; grow(); return; }
   const count = text.split('\n').length;
   if (count > 4 && !await confirm('Mehrere Zeilen senden?', `${count} Zeilen werden einzeln gesendet.`)) return;
   const m = /^\/(?:join|query|j|q)\s+([^\s,]+)/i.exec(text);

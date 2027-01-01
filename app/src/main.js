@@ -1,10 +1,11 @@
 // Hauptprozess: Fenster, gemerkte Anmeldung und die Verbindung zum Docker.
-import { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, safeStorage, shell, session } from 'electron';
+import { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, net, safeStorage, shell, session } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { AuthError, CertificateError, Link } from './link.js';
 import { spotify } from './spotify.js';
+import { sysinfo } from './sysinfo.js';
 import { checkStyle, emptyStyle, imageUrl, MAX_IMAGE } from './style.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -43,12 +44,13 @@ function loadStyle() {
   try { return checkStyle(JSON.parse(fs.readFileSync(styleFile(), 'utf8'))); } catch { return emptyStyle(); }
 }
 const FILTER = [{ name: 'NGpre-Stil', extensions: ['ngpre-stil'] }];
-async function pick(filters, limit) {
+async function pickFile(filters, limit) {
   const { filePaths: [name] } = await dialog.showOpenDialog(win, { properties: ['openFile'], filters });
   if (!name) return null;
   if (fs.statSync(name).size > limit) throw new Error('Die Datei ist zu groß.');
-  return fs.readFileSync(name);
+  return { name: path.basename(name), data: fs.readFileSync(name) };
 }
+const pick = async (...args) => (await pickFile(...args))?.data || null;
 
 /** Nur mit echtem Schlüsselbund; sonst läge die Anmeldung lesbar auf der Platte. */
 function canRemember() {
@@ -185,12 +187,17 @@ const handlers = {
     return checkStyle(raw);
   },
   async 'style.image'() {
-    const data = await pick([{ name: 'Bilder', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }], MAX_IMAGE);
-    return data && imageUrl(data);
+    const file = await pickFile([{ name: 'Bilder', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }], MAX_IMAGE);
+    return file && { name: file.name, image: imageUrl(file.data) };
   },
+  async 'addon.pick'() {
+    const file = await pickFile([{ name: 'Addons', extensions: ['py', 'lua'] }], 512 * 1024);
+    return file && { name: file.name, text: file.data.toString('utf8') };
+  },
+  sysinfo: () => sysinfo(),
   spotify: ({ what }) => {
-    if (!['np', 'skip', 'prev', 'play', 'pause'].includes(what)) throw new Error('Unbekannter Befehl');
-    return spotify(what);
+    if (!['now', 'skip', 'prev', 'play', 'pause'].includes(what)) throw new Error('Unbekannter Befehl');
+    return spotify(what, (...args) => net.fetch(...args));
   },
   copy: ({ text }) => clipboard.writeText(String(text)),
   link: ({ url }) => openExternal(url),

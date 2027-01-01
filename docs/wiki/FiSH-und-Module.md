@@ -17,6 +17,7 @@ Python- und Lua-Skripte (`.py`, `.lua`) in `data/addons/` werden beim Start gela
 `/unload datei.py` und `/reload datei.py`. HexChat-Skripte mit `import hexchat` laufen ohne Änderung. Skripte mit eigenen
 GTK-Fenstern gehen nicht, weil der Kern keine Oberfläche hat.
 
-Geladene Module und ihre Befehle stehen im Fenster **Module**.
+Im Fenster **Module** lädst und entlädst du sie und schickst mit **Addon vom Rechner hinzufügen** eine Datei direkt aus der
+App in den Docker.
 
 Module laufen mit allen Rechten des Containers. Lade nur, was du kennst.

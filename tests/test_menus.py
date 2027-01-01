@@ -14,7 +14,7 @@ def write(folder, name, text):
 def test_shipped_menus_hold_only_normal_commands(tmp_path):
     result = load_menus(tmp_path / "menus")
     assert not result["errors"]
-    assert [b["label"] for b in result["menus"][0]["items"]] == ["Suche (Patrick-Star)", "News-Feeds (N3wsB0t)"]
+    assert [b["label"] for b in result["menus"][0]["items"]] == ["Patrick-Star", "N3wsB0t"]
     text = str(result).lower()
     for word in ("addpre", "nuke", "delpre", "addnews", "delnews", "oper", "chanserv", "nickserv", "#ngpre.admin", "!quit"):
         assert word not in text, word

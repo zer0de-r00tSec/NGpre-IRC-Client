@@ -3,7 +3,7 @@
 menu: Bots
 where: [bar, text]
 items:
-  - label: Suche (Patrick-Star)
+  - label: Patrick-Star
     nicks: [Patrick-Star]
     channel: "#NGPre.Talk"
     items:
@@ -24,7 +24,7 @@ items:
       - {label: Stand der Datenbank, cmd: "!db"}
       - {label: Spenden, cmd: "!donate"}
       - {label: Hilfe, cmd: "!help"}
-  - label: News-Feeds (N3wsB0t)
+  - label: N3wsB0t
     nicks: [N3wsB0t]
     items:
       - {label: Alle Feeds, cmd: "/msg N3wsB0t !list"}

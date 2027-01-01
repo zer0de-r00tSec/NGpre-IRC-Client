@@ -14,6 +14,7 @@ from .config import ConfigError
 from .core import Core
 from .crypto import check_password, hash_password
 from .menus import load_menus
+from .sysinfo import sysinfo
 from .store import Store, token_hash
 
 log = logging.getLogger("ngpre.server")
@@ -240,6 +241,15 @@ class Gateway:
             self.emit({"ev": "config", "config": core.config.public()})
         elif op == "modules":
             return core.module_state()
+        elif op == "addon.add":
+            try:
+                core.add_script(msg.get("name"), msg.get("text"), msg.get("replace") is True)
+            except FileExistsError as exc:
+                return {"exists": True, "text": str(exc)}
+            except (ValueError, OSError) as exc:
+                raise Refused(str(exc))
+        elif op == "sysinfo":
+            return {"info": await sysinfo(core.addons)}
         elif op == "menus.reload":
             self.emit({"ev": "commands", "commands": self.commands()})
         elif op == "answer":

@@ -6,7 +6,7 @@ export const BASIC = [['bg', 'Chat'], ['bg2', 'Leisten'], ['bg3', 'Knöpfe'], ['
   ['accent', 'Akzent'], ['accent-bg', 'Auswahl'], ['hl', 'Erwähnung'], ['msg', 'Neue Nachricht'], ['bad', 'Warnung']];
 export const IRC = ['Weiß', 'Schwarz', 'Blau', 'Grün', 'Rot', 'Braun', 'Lila', 'Orange', 'Gelb', 'Hellgrün', 'Türkis', 'Cyan', 'Hellblau', 'Pink',
   'Grau', 'Hellgrau'].map((label, i) => [`irc${i}`, `${i} ${label}`]);
-const EMPTY = { format: 'ngpre-stil', version: 1, theme: 'auto', font: '', uiFont: '', colors: {}, image: '', fit: 'cover', panel: 100, opacity: 100 };
+const EMPTY = { format: 'ngpre-stil', version: 1, theme: 'auto', font: '', uiFont: '', colors: {}, image: '', imageName: '', fit: 'contain', zoom: 100, x: 50, y: 50, panel: 100, opacity: 100 };
 
 /** Schriften für die Auswahl; die installierten kommen dazu, sobald das System sie nennt. */
 export const FONTS = ['Cascadia Mono', 'Consolas', 'Courier New', 'DejaVu Sans Mono', 'Fira Code', 'JetBrains Mono', 'Menlo', 'Segoe UI', 'Arial', 'Verdana'];
@@ -17,8 +17,35 @@ export async function loadFonts() {
   try {
     const found = [...new Set((await window.queryLocalFonts()).map((f) => f.family))].sort((a, b) => a.localeCompare(b));
     if (found.length) FONTS.splice(0, FONTS.length, ...found);
-    document.querySelector('#fonts')?.replaceChildren(...FONTS.map((value) => Object.assign(document.createElement('option'), { value })));
   } catch { /* dann bleibt die kurze Liste */ }
+}
+
+/** Größe eines Bildes in Pixeln. */
+const sizes = new Map();
+export function imageSize(image) {
+  if (!sizes.has(image)) {
+    if (sizes.size > 8) sizes.clear();
+    sizes.set(image, new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });
+      img.onerror = () => resolve(null);
+      img.src = image;
+    }));
+  }
+  return sizes.get(image);
+}
+/** Legt das Hintergrundbild in eine eigene Ebene; scale verkleinert es für die Vorschau. */
+export function wall(box, s, scale = 1) {
+  const at = `${s.x}% ${s.y}%`;
+  const own = s.fit === 'tile' || s.fit === 'center';      // in echter Größe, darum Zoom über die Bildbreite
+  Object.assign(box.style, {
+    backgroundImage: s.image ? `url("${s.image}")` : '', backgroundPosition: at, transformOrigin: at,
+    backgroundRepeat: s.fit === 'tile' ? 'repeat' : 'no-repeat',
+    backgroundSize: { cover: 'cover', contain: 'contain', stretch: '100% 100%' }[s.fit] || 'auto',
+    transform: own ? '' : `scale(${s.zoom / 100})`,
+  });
+  box.wanted = s;
+  if (own && s.image) imageSize(s.image).then((z) => { if (z && box.wanted === s) box.style.backgroundSize = `${(z.w * s.zoom * scale) / 100}px`; });
 }
 
 let faded = 100;
@@ -30,10 +57,9 @@ function paint(s) {
     if (font) root.style.setProperty(name, `"${font.replace(/["\\]/g, '')}"`); else root.style.removeProperty(name);
   }
   root.style.setProperty('--panel', `${s.image ? s.panel : 100}%`);
-  const main = document.querySelector('#main').style;
-  main.backgroundImage = s.image ? `url("${s.image}")` : '';
-  main.backgroundSize = { cover: 'cover', contain: 'contain' }[s.fit] || 'auto';
-  main.backgroundRepeat = s.fit === 'tile' ? 'repeat' : 'no-repeat';
+  wall(document.querySelector('#main > .wall'), s);
+  const mini = document.querySelector('.mini > .wall');
+  if (mini) wall(mini, s, 0.35);
   if (style.canFade && s.opacity !== faded) { faded = s.opacity; api.call('style.opacity', { value: s.opacity }); }
 }
 

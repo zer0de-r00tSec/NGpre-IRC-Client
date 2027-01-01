@@ -1,5 +1,6 @@
 // Steuert das Spotify auf diesem Rechner: Linux über MPRIS, macOS über AppleScript, Windows über Fenstertitel und Medientasten.
 import { execFile } from 'node:child_process';
+import { imageUrl } from './style.js';
 
 const run = (cmd, args) => new Promise((resolve, reject) => {
   execFile(cmd, args, { timeout: 8000, windowsHide: true, maxBuffer: 1024 * 1024 }, (error, out) => (error ? reject(error) : resolve(out.trim())));
@@ -15,20 +16,28 @@ export function metadata(text) {
     const m = new RegExp(`'xesam:${key}': <(${str}|\\[(?:(?:${str})(?:, )?)*\\])>`).exec(text);
     return m ? [...m[1].matchAll(new RegExp(str, 'g'))].map((x) => unquote(x[0])).join(', ') : '';
   };
-  return { title: get('title'), artist: get('artist'), album: get('album') };
+  const plain = (key) => { const m = new RegExp(`'${key}': <(${str})>`).exec(text); return m ? unquote(m[1]) : ''; };
+  const micros = (key) => Number(new RegExp(`'${key}': <(?:u?int64 |uint32 )?(\\d+)>`).exec(text)?.[1] || 0) / 1e6;
+  return {
+    title: get('title'), artist: get('artist'), album: get('album'), playing: plain('PlaybackStatus') === 'Playing',
+    art: plain('mpris:artUrl'), link: plain('xesam:url'), length: micros('mpris:length'), position: micros('Position'),
+  };
 }
 
 const mpris = ['call', '--session', '--dest', 'org.mpris.MediaPlayer2.spotify', '--object-path', '/org/mpris/MediaPlayer2', '--method'];
 const linux = {
-  async now() { return metadata(await run('gdbus', [...mpris, 'org.freedesktop.DBus.Properties.Get', 'org.mpris.MediaPlayer2.Player', 'Metadata'])); },
+  async now() { return metadata(await run('gdbus', [...mpris, 'org.freedesktop.DBus.Properties.GetAll', 'org.mpris.MediaPlayer2.Player'])); },
   do: (what) => run('gdbus', [...mpris, `org.mpris.MediaPlayer2.Player.${{ skip: 'Next', prev: 'Previous', play: 'Play', pause: 'Pause' }[what]}`]),
 };
 
 const apple = (script) => run('osascript', ['-e', 'if application "Spotify" is not running then error "off"', '-e', `tell application "Spotify" to ${script}`]);
 const mac = {
   async now() {
-    const [title, artist, album] = (await apple('return (name of current track) & linefeed & (artist of current track) & linefeed & (album of current track)')).split('\n');
-    return { title, artist, album };
+    const out = await apple(`return ${['name of current track', 'artist of current track', 'album of current track', 'player state as string',
+      'artwork url of current track', 'spotify url of current track', 'duration of current track', 'player position'].map((x) => `(${x})`).join(' & linefeed & ')}`);
+    const [title, artist, album, state, art, uri = '', length, position] = out.split('\n');
+    const num = (s) => Number(String(s ?? '').replace(',', '.')) || 0;
+    return { title, artist, album, playing: state === 'playing', art, link: uri.replace(/^spotify:track:/, 'https://open.spotify.com/track/'), length: num(length) / 1000, position: num(position) };
   },
   do: (what) => apple({ skip: 'next track', prev: 'previous track', play: 'play', pause: 'pause' }[what]),
 };
@@ -40,9 +49,10 @@ const playing = (title) => title.includes(' - ');      // pausiert steht dort nu
 const windows = {
   async now() {
     const text = await windowTitle();
-    if (!playing(text)) return { title: '' };
+    if (!text) throw new Error(OFF);
+    if (!playing(text)) return { title: '', playing: false };
     const at = text.indexOf(' - ');
-    return { artist: text.slice(0, at), title: text.slice(at + 3), album: '' };
+    return { artist: text.slice(0, at), title: text.slice(at + 3), album: '', playing: true };
   },
   async do(what) {
     const on = playing(await windowTitle());
@@ -55,17 +65,32 @@ const windows = {
 
 const player = { linux, darwin: mac, win32: windows }[process.platform] || linux;
 
-/** Text für /me zu einem Titel. */
-export function sentence({ title, artist, album }) {
-  const clean = (s) => s.replace(/[\x00-\x1f\x7f]/g, ' ').trim();
-  return `is listening to \x02${clean(title)}\x0f${artist ? ` by \x02${clean(artist)}\x0f` : ''}${album ? ` from \x02${clean(album)}\x0f` : ''}`;
+/** Nur Cover von Spotify selbst; alles andere wird nicht geladen. */
+export function coverUrl(art) {
+  try {
+    const url = new URL(String(art).replace(/^https?:\/\/open\.spotify\.com\/image\//, 'https://i.scdn.co/image/'));
+    return url.protocol === 'https:' && /(^|\.)(scdn\.co|spotifycdn\.com)$/.test(url.hostname) ? url.href : '';
+  } catch { return ''; }
 }
 
-export async function spotify(what) {
+let cover = { url: '', data: '' };
+async function load(url, get) {
+  if (!url || cover.url === url) return url ? cover.data : '';
+  cover = { url, data: '' };                 // auch nach einem Fehler nicht ständig neu versuchen
   try {
-    if (what !== 'np') { await player.do(what); return null; }
-    const now = await player.now();
-    if (now.title) return sentence(now);
+    const r = await get(url, { signal: AbortSignal.timeout(5000), credentials: 'omit' });
+    const body = Buffer.from(await r.arrayBuffer());
+    if (r.ok && body.length < 3e6) cover = { url, data: imageUrl(body) };
+  } catch { /* dann ohne Cover */ }
+  return cover.data;
+}
+
+/** what: now liefert den Titel, alles andere steuert. get lädt das Cover. */
+export async function spotify(what, get) {
+  let now;
+  try {
+    if (what !== 'now') { await player.do(what); return null; }
+    now = await player.now();
   } catch { throw new Error(OFF); }
-  throw new Error('Spotify spielt gerade nichts.');
+  return { ...now, art: await load(coverUrl(now.art), get), slow: process.platform === 'win32' };
 }

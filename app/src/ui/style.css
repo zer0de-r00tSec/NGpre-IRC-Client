@@ -43,10 +43,11 @@ label.check { display: flex; align-items: center; gap: 8px; }
 #trust p { margin: 0 0 6px; }
 #trust code { display: block; word-break: break-all; margin-bottom: 6px; user-select: text; }
 
-#main { height: 100%; display: flex; flex-direction: column; background: var(--bg) center / cover no-repeat; }
+#main { height: 100%; display: flex; flex-direction: column; background: var(--bg); position: relative; isolation: isolate; overflow: hidden; }
+.wall { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 #top { display: flex; background: var(--p-bg2); border-bottom: 1px solid var(--line); }
 #menubar { display: flex; flex: 1; min-width: 0; padding: 0 4px; }
-#lag { display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+#lag { display: flex; align-items: center; align-self: center; flex: none; gap: 8px; padding: 0 6px; color: var(--dim); font-variant-numeric: tabular-nums; }
 #lag i { width: 70px; height: 8px; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
 #lag b { display: block; height: 100%; width: 0; background: var(--irc3); }
 #lag.warn b { background: var(--irc7); } #lag.bad b { background: var(--bad); }
@@ -80,6 +81,7 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: r
 #modes button.on { background: var(--accent-bg); border-color: var(--accent); font-weight: 600; }
 #modes button:disabled { cursor: default; opacity: .75; } #modes button:disabled:hover { border-color: var(--line); }
 #modes button.on:disabled { border-color: var(--accent); opacity: 1; }
+#modes + #topic { padding-left: 4px; } #modes[hidden] + #topic { padding-left: 10px; }
 #topic { flex: 1; min-width: 0; padding: 6px 10px; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; min-height: 31px; user-select: text; }
 #search { display: flex; gap: 10px; align-items: center; padding: 5px 10px; border-bottom: 1px solid var(--line); }
@@ -120,7 +122,7 @@ dialog { background: var(--bg); color: var(--fg); border: 1px solid var(--line);
 dialog.wide { width: 780px; }
 dialog::backdrop { background: #0008; }
 dialog form { display: flex; flex-direction: column; max-height: calc(96vh - 2px); }
-dialog h2 { margin: 0; padding: 11px 18px; font-size: 16px; border-bottom: 1px solid var(--line); }
+dialog h2 { cursor: move; user-select: none; touch-action: none; margin: 0; padding: 11px 18px; font-size: 16px; border-bottom: 1px solid var(--line); }
 dialog .body { padding: 13px 18px; overflow: auto; display: grid; gap: 12px; }
 dialog footer { display: flex; gap: 8px; justify-content: flex-end; padding: 12px 18px; border-top: 1px solid var(--line); }
 dialog footer .left { margin-right: auto; }
@@ -144,3 +146,46 @@ h3 { margin: 6px 0 0; font-size: 13px; }
 .num { white-space: nowrap; } .right { justify-content: flex-end; }
 dialog.see::backdrop { background: none; }
 dialog.see { margin-right: 12px; box-shadow: 0 8px 30px #0008; }
+
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--dim) 70%, transparent) transparent; }
+#log { scrollbar-width: auto; }
+.combo { position: relative; display: block; }
+.combo input { padding-right: 30px !important; }
+.combo > button { position: absolute; right: 1px; top: 1px; bottom: 1px; border: 0; background: none; padding: 0 9px; }
+.drop { position: fixed; z-index: 30; overflow-y: auto; background: var(--bg2); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 6px 22px #0007; }
+.drop button { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: 4px 10px; }
+.drop button:hover, .drop button.sel { background: var(--accent-bg); }
+.popup, .drop { scrollbar-width: auto; scrollbar-color: var(--dim) transparent; }
+
+.mini { position: sticky; top: -13px; z-index: 2; height: 150px; flex: none; display: grid; grid-template: auto 1fr auto / 110px 1fr 90px; overflow: hidden; isolation: isolate;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font-size: 11px; line-height: 1.5; box-shadow: 0 4px 14px var(--bg); }
+.mini > div:not(.wall) { min-width: 0; overflow: hidden; white-space: nowrap; }
+.mini .bar { grid-column: 1 / -1; background: var(--p-bg2); border-bottom: 1px solid var(--line); padding: 1px 8px; display: flex; gap: 12px; }
+.mini .bar b { background: var(--bg3); border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; margin-left: auto; font-weight: 400; }
+.mini .side { background: var(--p-bg2); grid-row: 2 / 4; } .mini .side span { display: block; padding: 0 8px; }
+.mini .text { background: var(--p-bg); font-family: var(--font, "Cascadia Mono"), "Cascadia Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace; }
+.mini .text p { margin: 0; padding: 0 8px; } .mini .side.r { grid-column: 3; }
+.mini .foot { grid-column: 2; background: var(--p-bg2); border-top: 1px solid var(--line); padding: 3px 6px; }
+.mini .foot span { display: block; background: var(--bg); border: 1px solid var(--line); border-radius: 3px; padding: 0 6px; }
+
+#player { display: flex; align-items: center; gap: 2px; padding: 0 6px; flex: none; max-width: 45%; }
+#player button { border: 0; background: none; padding: 2px 6px; line-height: 1; }
+#player button:hover { background: var(--accent-bg); }
+#player .song { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 0 6px; cursor: default; }
+#player .song span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 230px; }
+#player.paused .song { color: var(--dim); }
+#player img { width: 22px; height: 22px; border-radius: 3px; }
+#card { position: fixed; z-index: 15; width: 300px; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 30px #0008; padding: 12px; display: grid; gap: 8px; }
+#card img { width: 100%; aspect-ratio: 1; border-radius: 5px; display: block; }
+#card h4 { margin: 0; font-size: 15px; } #card p { margin: 0; overflow-wrap: anywhere; }
+#card .time { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+#card .time i { flex: 1; height: 4px; border-radius: 2px; background: var(--bg3); overflow: hidden; } #card .time b { display: block; height: 100%; background: #1db954; }
+#card .keys { display: flex; justify-content: center; gap: 6px; } #card .keys button { min-width: 44px; }
+
+.sample { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 7px 9px; white-space: pre-wrap; overflow-wrap: anywhere;
+  font: var(--size)/1.42 var(--font, "Cascadia Mono"), "Cascadia Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace; }
+.sample div { min-height: 1.4em; }
+.checks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 12px; }
+details[open] > summary { margin-bottom: 10px; } details > .stack { padding-left: 2px; }
+.about { display: flex; gap: 16px; align-items: center; } .about img { width: 84px; height: 84px; }
+.row > .combo, .row > input { flex: 2; } .row > select { flex: 1; }

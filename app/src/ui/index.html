@@ -30,13 +30,14 @@
 </section>
 
 <section id="main" hidden>
-  <div id="top"><nav id="menubar" role="menubar"></nav><div id="lag" hidden><span></span><i><b></b></i></div></div>
+  <div class="wall"></div>
+  <div id="top"><nav id="menubar" role="menubar"></nav><div id="player" hidden></div></div>
   <div id="banner" role="status" hidden></div>
   <div id="panes">
     <aside id="tree" role="tree" aria-label="Netze und Channels"></aside>
     <div class="grip" data-pane="tree"></div>
     <main>
-      <div id="head"><header id="topic"></header><div id="modes" role="group" aria-label="Channelmodi" hidden></div></div>
+      <div id="head"><div id="modes" role="group" aria-label="Channelmodi" hidden></div><header id="topic"></header></div>
       <div id="search" hidden>
         <input type="search" placeholder="Verlauf durchsuchen" aria-label="Verlauf durchsuchen">
         <label><input type="checkbox" checked> nur hier</label>
@@ -47,6 +48,7 @@
       <form id="entry">
         <button type="button" id="nick" title="Nick ändern"></button>
         <textarea id="input" rows="1" aria-label="Nachricht"></textarea>
+        <div id="lag" hidden><span></span><i><b></b></i></div>
       </form>
     </main>
     <div class="grip" data-pane="users"></div>

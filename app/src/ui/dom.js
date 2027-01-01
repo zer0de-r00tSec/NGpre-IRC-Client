@@ -100,11 +100,71 @@ export function dialog({ title, body, ok, okText = 'Speichern', cancelText = 'Ab
       okText && el('button.primary', {}, okText)));
     box.replaceChildren(form);
     box.className = wide ? 'wide' : '';
+    box.removeAttribute('style');
+    movable(box, $('h2', form));
     box.returnValue = '';
     box.onclose = () => { resolve(box.returnValue === 'ok'); };
     box.showModal();
     $('.body input, .body select, .body textarea', box)?.focus();
   });
+}
+
+/** Dialog an der Titelzeile verschieben; die Titelzeile bleibt immer erreichbar. */
+function movable(box, bar) {
+  bar.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    const r = box.getBoundingClientRect();
+    const [dx, dy] = [e.clientX - r.left, e.clientY - r.top];
+    bar.setPointerCapture(e.pointerId);
+    bar.onpointermove = (m) => {
+      const x = Math.max(80 - r.width, Math.min(innerWidth - 80, m.clientX - dx));
+      const y = Math.max(0, Math.min(innerHeight - 40, m.clientY - dy));
+      Object.assign(box.style, { margin: '0', left: `${x}px`, top: `${y}px`, right: 'auto', bottom: 'auto' });
+    };
+    bar.onpointerup = () => { bar.onpointermove = null; };
+    bar.onpointercancel = bar.onpointerup;
+  });
+}
+
+/** Textfeld mit Auswahlliste zum Scrollen. options() liefert die Einträge, look(node, value) gestaltet sie. */
+export function combo(input, options, look) {
+  let list = null;
+  const shut = () => { list?.remove(); list = null; };
+  const take = (value) => { input.value = value; shut(); input.dispatchEvent(new Event('input')); input.dispatchEvent(new Event('change')); };
+  const open = (all) => {
+    shut();
+    const needle = all ? '' : input.value.trim().toLowerCase();
+    const found = options().filter((o) => o.toLowerCase().includes(needle));
+    if (!found.length) return;
+    list = el('div.drop', { role: 'listbox', onmousedown: (e) => e.preventDefault() }, found.map((value) => {
+      const node = el(`button${value === input.value ? '.sel' : ''}`, { type: 'button', tabIndex: -1, role: 'option', onclick: () => take(value) }, value);
+      look?.(node, value);
+      return node;
+    }));
+    (input.closest('dialog') || document.body).append(list);
+    const r = input.getBoundingClientRect();
+    const below = innerHeight - r.bottom - 8;
+    const height = Math.min(260, list.scrollHeight + 2, Math.max(below, r.top - 8));
+    Object.assign(list.style, { left: `${r.left}px`, width: `${r.width}px`, maxHeight: `${height}px`, top: `${below >= height ? r.bottom + 2 : r.top - height - 2}px` });
+    $('.sel', list)?.scrollIntoView({ block: 'center' });
+  };
+  input.addEventListener('input', (e) => { if (e.isTrusted) open(false); });
+  input.addEventListener('blur', shut);
+  input.addEventListener('keydown', (e) => {
+    const at = list ? [...list.children].findIndex((n) => n.classList.contains('sel')) : -1;
+    if (e.key === 'Escape' && list) { e.preventDefault(); e.stopPropagation(); shut(); }
+    else if (e.key === 'Enter' && list && at >= 0) { e.preventDefault(); take(list.children[at].textContent); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!list) { open(true); return; }
+      list.children[at]?.classList.remove('sel');
+      const next = list.children[(at + (e.key === 'ArrowDown' ? 1 : -1) + list.children.length) % list.children.length];
+      next.classList.add('sel');
+      next.scrollIntoView({ block: 'nearest' });
+    }
+  });
+  const arrow = el('button', { type: 'button', tabIndex: -1, 'aria-label': 'Auswahl öffnen', onmousedown: (e) => e.preventDefault(), onclick: () => { if (list) shut(); else { input.focus(); open(true); } } }, '▾');
+  return el('span.combo', {}, input, arrow);
 }
 
 export const field = (label, input) => el('label', {}, label, input);
