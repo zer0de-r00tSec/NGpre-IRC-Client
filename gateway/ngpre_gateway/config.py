@@ -25,7 +25,7 @@ GATEWAY_DEFAULTS: dict[str, Any] = {
 
 CLIENT_DEFAULTS: dict[str, Any] = {
     "identity": {"nick": "NGpreUser", "nick2": "NGpreUser_", "nick3": "NGpreUser__",
-                 "username": "ngpre", "realname": "NGpre IRC Client"},
+                 "username": "ngpre", "realname": "NGpre-IRC-Client"},
     "networks": [{"name": "NGpre", "servers": ["irc.ngp.re:+6697"], "channels": ["#NGPre.Talk"],
                   "autoconnect": True}],
     "core": {},
@@ -116,6 +116,8 @@ def check_client(raw: Any) -> dict[str, Any]:
         if key not in IDENTITY_KEYS:
             raise ConfigError(f"identity: '{key}' unbekannt")
         identity[key] = _clean(value, key, 120)
+    if identity["realname"] == "NGpre IRC Client":      # the default before 0.3
+        identity["realname"] = CLIENT_DEFAULTS["identity"]["realname"]
     for key in ("nick", "nick2", "nick3", "username"):
         if not identity[key] or " " in identity[key]:
             raise ConfigError(f"identity: {key} darf nicht leer sein oder Leerzeichen enthalten")

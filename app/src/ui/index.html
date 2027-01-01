@@ -2,14 +2,14 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
-<title>NGpre IRC Client</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+<title>NGpre-IRC-Client</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <section id="login" hidden>
   <form>
-    <h1>NGpre IRC Client</h1>
+    <h1>NGpre-IRC-Client</h1>
     <p class="hint">Verbinde dich mit deinem Docker.</p>
     <div class="row">
       <label class="grow">Adresse<input name="host" required placeholder="localhost" autocomplete="off" spellcheck="false"></label>
@@ -30,13 +30,13 @@
 </section>
 
 <section id="main" hidden>
-  <nav id="menubar" role="menubar"></nav>
+  <div id="top"><nav id="menubar" role="menubar"></nav><div id="lag" hidden><span></span><i><b></b></i></div></div>
   <div id="banner" role="status" hidden></div>
   <div id="panes">
     <aside id="tree" role="tree" aria-label="Netze und Channels"></aside>
     <div class="grip" data-pane="tree"></div>
     <main>
-      <header id="topic"></header>
+      <div id="head"><header id="topic"></header><div id="modes" role="group" aria-label="Channelmodi" hidden></div></div>
       <div id="search" hidden>
         <input type="search" placeholder="Verlauf durchsuchen" aria-label="Verlauf durchsuchen">
         <label><input type="checkbox" checked> nur hier</label>

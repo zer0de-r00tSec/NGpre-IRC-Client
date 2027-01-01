@@ -1,6 +1,8 @@
 import { $, check, dialog, el, field } from './dom.js';
+import { BASIC, FONTS, IRC, loadFonts, style } from './style.js';
 import { strip } from './format.js';
 
+export { field };
 const api = window.ngpre;
 export const req = (op, args) => api.call('request', { op, args });
 
@@ -49,12 +51,10 @@ export function networks(config, connect) {
       field('Server, einer pro Zeile (host:+port)', f.servers),
       field('Channels beim Verbinden (mit Schlüssel: #name,schlüssel)', f.channels),
       el('div.cols', {}, field('Nick (leer: eigener Standard)', f.nick), field('Benutzername', f.user),
-        field('Anmeldung', f.login), field('Passwort', f.password)),
+        field('Anmeldung', f.login), field('Passwort', f.password), field('Realname', f.realname), el('div.stack', {},
+          check('Beim Start automatisch verbinden', f.autoconnect), check('Ungültiges Zertifikat (nur eigener BNC)', f.allow_invalid_cert))),
       n.has_password && el('button', { type: 'button', onclick: () => { n.password = ''; n.has_password = false; collect(); n.password = ''; draw(); } }, 'Gespeichertes Passwort löschen'),
-      field('Realname', f.realname),
       field('Befehle nach dem Verbinden, ohne /', f.commands),
-      check('Beim Start automatisch verbinden', f.autoconnect),
-      check('Ungültiges Zertifikat erlauben (nur für eigene BNCs)', f.allow_invalid_cert),
     ].filter(Boolean));
   };
   draw();
@@ -95,7 +95,7 @@ export function identity(config) {
 }
 
 export const UI = {
-  theme: 'auto', size: 14, times: true, timeformat: 'HH:mm:ss', nickcol: 15, users: true, notify: true,
+  theme: 'auto', size: 14, times: true, timeformat: 'HH:mm:ss', nickcol: 15, users: true, modes: true, lag: 'both', notify: true,
 };
 
 export function settings(config) {
@@ -104,32 +104,39 @@ export function settings(config) {
   const f = {
     theme: el('select', {}, [['auto', 'Wie das System'], ['dark', 'Dunkel'], ['light', 'Hell']].map(([value, l]) => el('option', { value }, l))),
     size: text(ui.size, { type: 'number', min: 9, max: 28 }), nickcol: text(ui.nickcol, { type: 'number', min: 6, max: 40 }),
-    timeformat: text(ui.timeformat), times: box(ui.times), users: box(ui.users), notify: box(ui.notify),
+    timeformat: text(ui.timeformat), times: box(ui.times), users: box(ui.users), modes: box(ui.modes), notify: box(ui.notify),
+    lag: el('select', {}, [['both', 'Zahl und Balken'], ['text', 'Nur Zahl'], ['bar', 'Nur Balken'], ['off', 'Aus']].map(([value, l]) => el('option', { value }, l))),
+    font: fontInput(style.now.font),
     quiet: box(Number(quiet)),
     core: el('textarea', { rows: 6, spellcheck: false, placeholder: 'away_timeout = 60', value: Object.entries(core).map(([k, v]) => `${k} = ${v}`).join('\n') }),
   };
   f.theme.value = ui.theme;
+  f.lag.value = ui.lag;
   return dialog({
     title: 'Einstellungen',
     body: [
-      el('div.cols', {}, field('Farben', f.theme), field('Schriftgröße', f.size),
+      fontList(),
+      el('div.cols', {}, field('Schriftart im Chat', f.font), field('Schriftgröße', f.size),
+        field('Farben', f.theme), field('Laganzeige', f.lag),
         field('Breite der Nickspalte (Zeichen)', f.nickcol), field('Zeitformat', f.timeformat)),
-      check('Uhrzeit anzeigen', f.times), check('Nickliste anzeigen', f.users),
+      check('Uhrzeit anzeigen', f.times), check('Nickliste anzeigen', f.users), check('Channelmodi anzeigen', f.modes),
       check('Bei Erwähnung oder privater Nachricht benachrichtigen', f.notify),
       check('Join, Part und Quit ausblenden', f.quiet),
-      field('Weitere ZoiteChat-Einstellungen (name = wert, wie bei /set)', f.core),
+      el('details', {}, el('summary', {}, 'Erweitert'), field('Einstellungen des Kerns (name = wert, wie bei /set)', f.core)),
     ],
-    ok() {
+    extra: [el('button', { type: 'button', onclick: () => look(config) }, 'Farben und Hintergrund …')],
+    async ok() {
       const extra = {};
       for (const line of lines(f.core.value)) {
         const m = /^(\w+)\s*=\s*(.*)$/.exec(line);
         if (!m) throw new Error(`Zeile nicht verstanden: ${line}`);
         [, , extra[m[1]]] = m;
       }
+      await style.set({ font: f.font.value.trim() });
       return req('config.set', {
         ui: {
           ...config.ui, theme: f.theme.value, size: Number(f.size.value) || UI.size, nickcol: Number(f.nickcol.value) || UI.nickcol,
-          timeformat: f.timeformat.value || UI.timeformat, times: f.times.checked, users: f.users.checked, notify: f.notify.checked,
+          timeformat: f.timeformat.value || UI.timeformat, times: f.times.checked, users: f.users.checked, modes: f.modes.checked, lag: f.lag.value, notify: f.notify.checked,
         },
         core: { ...extra, irc_conf_mode: f.quiet.checked ? 1 : 0 },
       });
@@ -218,4 +225,107 @@ export async function ask(a) {
     body: yesno ? el('p', {}, strip(a.prompt || '')) : field(strip(a.prompt || ''), input),
   });
   await req('answer', { ask: a.id, cancel: !ok, value: yesno ? '1' : input.value });
+}
+
+// ---------- Aussehen ----------
+const fontInput = (value) => { loadFonts(); return text(value, { list: 'fonts', placeholder: 'Standard' }); };
+const fontList = () => el('datalist', { id: 'fonts' }, FONTS.map((value) => el('option', { value })));
+
+export function look(config) {
+  const before = structuredClone(style.now);
+  let now = structuredClone(style.now);
+  const body = el('div.stack');
+  const change = (part) => { Object.assign(now, part); style.preview(now); };
+  const range = (key, min) => el('input', { type: 'range', min, max: 100, value: now[key], oninput: (e) => change({ [key]: Number(e.target.value) }) });
+  const draw = () => {
+    const swatch = ([key, label]) => el('label', { title: label }, el('input', {
+      type: 'color', value: now.colors[key] || style.color(key), oninput: (e) => change({ colors: { ...now.colors, [key]: e.target.value } }),
+    }), label);
+    const font = (key) => { const i = fontInput(now[key]); i.addEventListener('change', () => change({ [key]: i.value.trim() })); return i; };
+    const fit = el('select', { onchange: (e) => change({ fit: e.target.value }) },
+      [['cover', 'Füllen'], ['contain', 'Einpassen'], ['center', 'Mittig'], ['tile', 'Kacheln']].map(([value, l]) => el('option', { value }, l)));
+    fit.value = now.fit;
+    body.replaceChildren(
+      el('div.cols', {}, field('Schriftart im Chat', font('font')), field('Schriftart der Oberfläche', font('uiFont'))),
+      el('h3', {}, 'Oberfläche'), el('div.swatches', {}, BASIC.map(swatch)),
+      el('h3', {}, 'IRC-Farben 0 bis 15'), el('div.swatches', {}, IRC.map(swatch)),
+      el('h3', {}, 'Hintergrund'),
+      el('div.buttons', {}, el('button', {
+        type: 'button',
+        async onclick() {
+          try {
+            const image = await api.call('style.image');
+            if (image) { change({ image, panel: now.panel === 100 ? 75 : now.panel }); draw(); }
+          } catch (ex) { $('#dialog .error').textContent = ex.message; }
+        },
+      }, now.image ? 'Anderes Bild' : 'Bild wählen'),
+      now.image && el('button', { type: 'button', onclick: () => { change({ image: '', panel: 100 }); draw(); } }, 'Bild entfernen')),
+      el('div.cols', {}, field('Bild', fit), field('Deckkraft der Flächen über dem Bild', range('panel', 0)),
+        style.canFade ? field('Deckkraft des ganzen Fensters', range('opacity', 30)) : el('p.hint', {}, 'Durchsichtige Fenster gehen unter Windows und macOS.')),
+      el('p.hint', {}, 'Der Stil gilt für dieses Gerät. Mit Exportieren nimmst du ihn auf andere mit.'),
+    );
+  };
+  draw();
+  const act = (fn) => async () => { try { await fn(); } catch (ex) { $('#dialog .error').textContent = ex.message; } };
+  let theme = null;
+  const done = dialog({
+    title: 'Schrift, Farben und Hintergrund', wide: true,
+    body: [fontList(), body],
+    extra: [
+      el('button', { type: 'button', onclick: act(async () => {
+        const next = await api.call('style.import');
+        if (next) { now = next; theme = next.theme; style.preview(now, theme); draw(); }
+      }) }, 'Importieren'),
+      el('button', { type: 'button', onclick: act(() => api.call('style.export', { style: { ...now, theme: theme || config.ui.theme || 'auto' } })) }, 'Exportieren'),
+      el('button', { type: 'button', onclick: () => { now = style.empty(); style.preview(now); draw(); } }, 'Zurücksetzen')],
+    async ok() {
+      await style.set(now);
+      if (theme && theme !== (config.ui.theme || 'auto')) await req('config.set', { ui: { ...config.ui, theme } });
+    },
+  }).then((ok) => { if (!ok) style.preview(before, config.ui.theme || 'auto'); });
+  $('#dialog').classList.add('see');
+  return done;
+}
+
+// ---------- Module ----------
+export async function modules(S, { run, scripts, nicks }) {
+  const body = el('div.stack');
+  const target = text('', { placeholder: 'Nick oder #channel', list: 'targets' });
+  const key = text('', { type: 'password', placeholder: 'Schlüssel', autocomplete: 'off' });
+  const mode = el('select', {}, ['CBC', 'ECB'].map((m) => el('option', { value: m.toLowerCase() }, m)));
+  const error = (ex) => { $('#dialog .error').textContent = ex.message; };
+  const button = (label, fn) => el('button', { type: 'button', onclick: fn }, label);
+  const act = (cmd) => async () => { await run(cmd); setTimeout(() => draw().catch(error), 400); };
+  const row = (...cells) => el('tr.plain', {}, cells.map((c) => el('td', {}, c)));
+  const need = (fn) => () => { if (target.value.trim() && !/\s/.test(target.value.trim())) fn(target.value.trim()); else error(new Error('Bitte einen Nick oder Channel eintragen.')); };
+  async function draw() {
+    const st = await req('modules');
+    const menu = scripts();
+    body.replaceChildren(
+      el('h3', {}, 'Geladen'),
+      el('table', {}, el('tbody', {}, st.modules.map((m) => row(el('b', {}, m.name), m.version, strip(m.desc || ''),
+        m.own ? el('span.buttons.right', {}, button('Neu laden', act(`/reload ${m.file}`)), button('Entladen', act(`/unload ${m.file}`))) : el('span.hint', {}, 'eingebaut'))))),
+      el('h3', {}, 'Im Ordner data/addons, nicht geladen'),
+      st.files.length ? el('table', {}, el('tbody', {}, st.files.map((f) => row(f, el('span.buttons.right', {}, button('Laden', act(`/load ${f}`)))))))
+        : el('p.hint', {}, 'Keine. Lege .py- oder .lua-Dateien dort ab, dann erscheinen sie hier.'),
+      ...(menu.length ? [el('h3', {}, 'Befehle der Module'), el('div.buttons', {}, menu.map((m) => button(m.label, () => { $('#dialog').close(); m.run(); })))] : []),
+      el('h3', {}, 'FiSH-Schlüssel'),
+      st.fish.length ? el('table', {}, el('tbody', {}, st.fish.map((f) => row(f.target, f.mode, el('span.buttons.right', {}, button('Löschen', act(`/delkey ${f.target}`)))))))
+        : el('p.hint', {}, 'Noch keine Schlüssel gespeichert.'),
+      el('div.row', {}, target, key, mode),
+      el('div.buttons', {}, button('Schlüssel setzen', need(async (t) => {
+        if (!key.value) { error(new Error('Bitte einen Schlüssel eintragen.')); return; }
+        await act(`/setkey ${t} ${mode.value}:${key.value}`)();
+        key.value = '';
+      })), button('Schlüssel tauschen', need((t) => act(`/keyx ${t} ${mode.value.toUpperCase()}`)()))),
+    );
+  }
+  S.modulesChanged = () => draw().catch(() => {});
+  const shown = dialog({
+    title: 'Module', wide: true, okText: null, cancelText: 'Schließen',
+    body: [el('datalist', { id: 'targets' }, nicks().map((value) => el('option', { value }))), body],
+  });
+  await draw().catch(() => error(new Error('Dafür muss der Docker-Container auf 0.3 aktualisiert werden.')));
+  await shown;
+  S.modulesChanged = null;
 }

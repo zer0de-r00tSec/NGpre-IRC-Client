@@ -42,7 +42,7 @@ def _entries(raw: Any, where: str, left: list[int], depth: int = 1) -> list[Any]
         if not isinstance(item, dict):
             raise MenuError(f"{where}: Eintrag braucht label und cmd oder items")
         label = _text(item.get("label"), f"{where}: label", 80)
-        if unknown := set(item) - {"label", "cmd", "help", "items", "nicks", "channel"}:
+        if unknown := set(item) - {"label", "cmd", "help", "items", "nicks", "channel", "send"}:
             raise MenuError(f"{label}: unbekannt: {', '.join(sorted(map(str, unknown)))}")
         if ("cmd" in item) == ("items" in item):
             raise MenuError(f"{label}: entweder cmd oder items")
@@ -50,6 +50,10 @@ def _entries(raw: Any, where: str, left: list[int], depth: int = 1) -> list[Any]
         for key in ("cmd", "help", "channel"):
             if key in item:
                 entry[key] = _text(item[key], f"{label}: {key}")
+        if "send" in item:
+            if not isinstance(item["send"], bool) or "cmd" not in item:
+                raise MenuError(f"{label}: send ist true oder false und gehört zu cmd")
+            entry["send"] = item["send"]
         if "nicks" in item:
             if not isinstance(item["nicks"], list) or "items" not in item:
                 raise MenuError(f"{label}: nicks ist eine Liste und gehört zu items")

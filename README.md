@@ -1,4 +1,4 @@
-# NGpre IRC Client
+# NGpre-IRC-Client
 
 Ein IRC-Client auf Basis von [ZoiteChat](https://github.com/ZoiteChat/zoitechat) (HexChat-Nachfolger), der dauerhaft
 in Docker läuft. Verbindung, Verlauf, FiSH und Skripte bleiben online, auch wenn die App geschlossen ist.
@@ -56,7 +56,8 @@ Beim ersten Anmelden zeigt die App den Fingerabdruck des Zertifikats. Vergleiche
 warnt sie, wenn er sich ändert. "30 Tage angemeldet bleiben" speichert die Anmeldung im Schlüsselbund des Systems; unter
 Linux braucht das zum Beispiel GNOME Keyring oder KWallet.
 
-Ein Klick auf einen Menübefehl schreibt ihn in die Textzeile, gesendet wird erst mit Enter.
+Ein Rechtsklick-Befehl wird sofort ausgeführt, ebenso Hilfe und Module. Fehlt noch etwas (`<...>`), landet er in der
+Textzeile und die Stelle ist markiert. Befehle aus der Menüleiste stehen erst in der Textzeile, gesendet wird mit Enter.
 
 | Taste | |
 |---|---|
@@ -64,6 +65,17 @@ Ein Klick auf einen Menübefehl schreibt ihn in die Textzeile, gesendet wird ers
 | Pfeil hoch/runter | Zuletzt Gesendetes |
 | Bild hoch/runter | Im Verlauf blättern, mit Strg das Fenster wechseln |
 | Strg+F, Strg+S | Suchen, Netze |
+
+### Aussehen
+
+Unter **NGpre > Einstellungen** stehen Schriftart, Laganzeige, Nickliste und Channelmodi. **Farben und Hintergrund** ändert
+jede Farbe, setzt ein Hintergrundbild und macht das Fenster unter Windows und macOS durchsichtig. Der Stil gilt für das
+Gerät und lässt sich als `.ngpre-stil` exportieren und importieren.
+
+### Spotify
+
+`/np` schreibt den laufenden Titel in den Channel, `/play`, `/pause`, `/skip` und `/prev` steuern Spotify. Das läuft in der
+App, also auf dem Rechner, an dem du sitzt.
 
 ## Konfiguration
 
@@ -96,7 +108,8 @@ items:
       - {label: Begrüßen, cmd: "hallo %s in %c"}   # %s = Nick, %c = Channel
 ```
 
-`<...>` ist ein Platzhalter und wird in der Textzeile gleich markiert.
+`<...>` ist ein Platzhalter und wird in der Textzeile gleich markiert. Ein Rechtsklick-Befehl ohne Platzhalter wird
+sofort gesendet. `send: true` oder `send: false` am Eintrag ändert das.
 
 ## Sicherheit
 
@@ -121,7 +134,7 @@ Passwort vergessen: `docker compose exec ngpre-irc python3 -m ngpre_gateway pass
 docker build -t ngpre-irc-client .
 pip install pytest pyyaml cryptography            # dazu ngircd aus der Paketverwaltung
 NGPRE_IMAGE=ngpre-irc-client pytest tests/test_image.py
-NGPRE_CORE=/pfad/zu/ngpre-core pytest tests/test_menus.py tests/test_e2e.py
+NGPRE_CORE=/pfad/zu/ngpre-core pytest tests/test_menus.py tests/test_echo.py tests/test_e2e.py
 cd app && npm test && npm run test:e2e           # bedient die echte App, braucht NGPRE_CORE und xvfb
 ```
 

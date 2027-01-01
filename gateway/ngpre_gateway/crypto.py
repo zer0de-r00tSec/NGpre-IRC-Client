@@ -100,7 +100,7 @@ def ensure_certificate(cert: Path, key: Path, names: list[str]) -> None:
     if cert.exists() and key.exists():
         return
     private = ec.generate_private_key(ec.SECP256R1())
-    subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "NGpre IRC Client")])
+    subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "NGpre-IRC-Client")])
     now = dt.datetime.now(dt.timezone.utc)
     built = (x509.CertificateBuilder().subject_name(subject).issuer_name(subject)
              .public_key(private.public_key()).serial_number(x509.random_serial_number())

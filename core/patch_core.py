@@ -78,9 +78,50 @@ static int handle_fishlim(char *word[], char *word_eol[], void *userdata) {
             '    const char *env = g_getenv("NGPRE_FISH_PASSWORD");\n'
             "    if (env && *env)\n        return env;\n"
             "    return (keystore_password != NULL ?")
+    # a request must be visible, so it opens a window
+    replace(fish / "plugin_zoitechat.c",
+            "    sender = irc_prefix_get_nick(prefix);\n    query_ctx = find_context_on_network(sender);\n",
+            "    sender = irc_prefix_get_nick(prefix);\n"
+            "    if (irc_nick_cmp(sender, zoitechat_get_info(ph, \"nick\")) == 0) {\n"
+            "        /* NGpre: our own notice, repeated by the server or a BNC. Taking it for a request\n"
+            "         * would store a key for ourselves and garble every private message. */\n"
+            "        gboolean keyx = g_str_has_prefix(dh_message, \":DH1080_\");\n"
+            "        g_free(sender);\n"
+            "        return keyx ? ZOITECHAT_EAT_ALL : ZOITECHAT_EAT_NONE;\n"
+            "    }\n"
+            "    query_ctx = find_context_on_network(sender);\n"
+            "    if (!query_ctx && !strcmp(dh_message, \":DH1080_INIT\")) {\n"
+            "        zoitechat_commandf(ph, \"QUERY -nofocus %s\", sender);\n"
+            "        query_ctx = find_context_on_network(sender);\n"
+            "    }\n")
+    # its key manager menu needs GTK; the app has its own window
+    for line in ('"MENU ADD \\"Window/FiSHLiM Key Manager\\" \\"FISHLIM\\""', '"MENU ADD \\"$NICK/FiSHLiM Key Manager\\" \\"FISHLIM %s\\""',
+                 '"MENU DEL \\"Window/FiSHLiM Key Manager\\""', '"MENU DEL \\"$NICK/FiSHLiM Key Manager\\""'):
+        replace(fish / "plugin_zoitechat.c", f"    zoitechat_command(ph, {line});\n", "")
+    # a private message to us is always encrypted with the sender's key
+    replace(fish / "plugin_zoitechat.c",
+            "    decrypted = decrypt_raw_message(raw_message, recipient);\n    if (decrypted == NULL) {",
+            "    decrypted = irc_nick_cmp(recipient, zoitechat_get_info(ph, \"nick\")) == 0 ? NULL\n"
+            "        : decrypt_raw_message(raw_message, recipient);\n    if (decrypted == NULL) {")
     left = (fish / "plugin_zoitechat.c").read_text(encoding="utf-8")
     if "gtk_" in left or "Gtk" in left:
         sys.exit("fishlim still uses GTK after patching")
+
+    # 4. no echo-message: the core and FiSH already show what you send, the server's copy would double it
+    replace(src / "src/common/inbound.c", '\t"message-tags",\n\t"echo-message",\n', '\t"message-tags",\n')
+
+    # 5. this is a fork with its own name; PACKAGE_VERSION stays, scripts compare it
+    name = f"NGpre-IRC-Client {(here / 'VERSION').read_text().strip()}"
+    ctcp = src / "src/common/ctcp.c"
+    replace(ctcp, 'VERSION ZoiteChat "PACKAGE_VERSION" [x%d]', f"VERSION {name} [x%d]")
+    replace(ctcp, 'VERSION ZoiteChat "PACKAGE_VERSION" / %s', f"VERSION {name} / %s")
+    replace(src / "plugins/sysinfo/sysinfo.c", 'out = g_strdup_printf ("ZoiteChat %s", ver);',
+            f'(void) ver;\n\t\tout = g_strdup ("{name}");')
+    replace(src / "src/common/zoitechat.c", "CMD echo ZoiteChat %v %m", f"CMD echo {name} %m")
+    replace(src / "src/common/text.c", 'CA_PROP_APPLICATION_NAME, "ZoiteChat"', 'CA_PROP_APPLICATION_NAME, "NGpre-IRC-Client"')
+    help_texts = src / "src/common/outbound.c"
+    replace(help_texts, "exports ZoiteChat settings", "exports NGpre-IRC-Client settings")
+    replace(help_texts, "send raw data to ZoiteChat", "send raw data to NGpre-IRC-Client")
 
 
 if __name__ == "__main__":

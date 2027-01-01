@@ -1,0 +1,98 @@
+"""Two clients on a server with echo-message: nothing twice, and FiSH with key exchange."""
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+import yaml
+from echo_ircd import EchoIrcd
+from test_e2e import PASSWORD, App, free_port, wait_port
+
+from ngpre_gateway.crypto import ensure_certificate
+
+
+@pytest.fixture(scope="module")
+def pair(tmp_path_factory):
+    top = tmp_path_factory.mktemp("echo")
+    ensure_certificate(top / "irc.pem", top / "irc.key", ["localhost"])
+    irc = free_port()
+    ircd, apps, procs = EchoIrcd(irc, top / "irc.pem", top / "irc.key"), [], []
+    for nick in ("anna", "bernd"):
+        d, port = top / nick, free_port()
+        (d / "config").mkdir(parents=True)
+        (d / "config/gateway.yaml").write_text(f"listen: {{host: 127.0.0.1, port: {port}}}\n")
+        (d / "config/client.yaml").write_text(yaml.safe_dump({"identity": {"nick": nick}, "networks": [
+            {"name": "Echo", "servers": [f"localhost:+{irc}"], "channels": ["#lobby"], "autoconnect": True}]}))
+        env = {**os.environ, "NGPRE_CONFIG": str(d / "config"), "NGPRE_DATA": str(d / "data"), "NGPRE_KEYS": str(d / "keys"),
+               "NGPRE_PASSWORD": PASSWORD, "SSL_CERT_FILE": str(top / "irc.pem"),
+               "PYTHONPATH": str(Path(__file__).resolve().parent.parent / "gateway")}
+        procs.append(subprocess.Popen([sys.executable, "-m", "ngpre_gateway"], env=env,
+                                      stdout=(d / "log").open("w"), stderr=subprocess.STDOUT))
+        wait_port(port)
+        app = App(port, password=PASSWORD)
+        if not any(b["name"] == "#lobby" for b in app.state["open"]):
+            app.wait(lambda e: e["ev"] == "buffer.open" and e["name"] == "#lobby")
+        apps.append(app)
+    time.sleep(1)
+    yield (*apps, ircd)
+    for p in procs:
+        p.terminate()
+        p.wait(15)
+    ircd.close()
+
+
+def texts(app, buffer, seconds=1.5):
+    """Everything in this window after a short rest."""
+    time.sleep(seconds)
+    return [ln["text"] for ln in app.ask("history", buffer=buffer, limit=500)["lines"]]
+
+
+def test_nothing_appears_twice(pair):
+    anna, bernd, _ = pair
+    lobby = anna.buffer("#lobby")
+    anna.ask("input", buffer=lobby, text="hallo zusammen")
+    anna.ask("input", buffer=lobby, text="/notice bernd psst")
+    for app in (anna, bernd):
+        assert sum("hallo zusammen" in t for t in texts(app, app.buffer("#lobby"))) == 1
+    every = [t for a in (anna,) for b in a.state["open"] + [e for e in a.seen if e["ev"] == "buffer.open"]
+             for t in texts(a, b["buffer"], 0)]
+    assert sum("psst" in t for t in set(every)) == 1
+
+
+def test_key_exchange_and_encrypted_query(pair):
+    anna, bernd, ircd = pair
+    anna.ask("input", buffer=anna.buffer("#lobby"), text="/query bernd")
+    anna.wait(lambda e: e["ev"] == "buffer.open" and e["name"] == "bernd")
+    anna.ask("input", buffer=anna.buffer("bernd"), text="/keyx bernd")
+    # bernd has no window for anna yet: it must open, so that the exchange is seen
+    bernd.wait(lambda e: e["ev"] == "buffer.open" and e["name"] == "anna")
+    bernd.line("Stored new key for anna")
+    anna.line("Stored new key for bernd")
+    anna.ask("input", buffer=anna.buffer("bernd"), text="geheim eins")
+    bernd.line("geheim eins")
+    bernd.ask("input", buffer=bernd.buffer("anna"), text="geheim zwei")
+    anna.line("geheim zwei")
+    for app, other in ((anna, "bernd"), (bernd, "anna")):
+        seen = texts(app, app.buffer(other))
+        assert [sum(w in t for t in seen) for w in ("geheim eins", "geheim zwei")] == [1, 1], seen
+        assert not any("\ufffd" in t or "+OK" in t for t in seen), seen
+        assert sum("Received public key" in t for t in seen) == (app is bernd)
+    wire = [line for _, line in ircd.log if "PRIVMSG" in line and "+OK" in line]
+    assert len(wire) == 2 and not any("geheim" in w for w in wire)
+
+
+def test_user_list_modes_lag_name_and_modules(pair):
+    anna, _, _ = pair
+    lobby = anna.buffer("#lobby")
+    users = {u["nick"]: u["prefix"] for u in anna.ask("users", buffer=lobby)["users"]}
+    assert users == {"anna": "@", "bernd": ""}
+    anna.ask("input", buffer=lobby, text="/sysinfo client")
+    assert "NGpre-IRC-Client 0.3.0" in anna.line("Client")["text"]
+    anna.ask("input", buffer=lobby, text="/setkey #extra cbc:geheim")
+    anna.line("Stored key for #extra")
+    state = anna.ask("modules")
+    assert {"FiSHLiM", "Sysinfo"} <= {m["name"] for m in state["modules"]}
+    assert {"target": "#extra", "mode": "CBC"} in state["fish"] and "geheim" not in json.dumps(state)

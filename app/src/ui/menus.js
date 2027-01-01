@@ -1,5 +1,5 @@
 // Menüs der normalen Version. Ein Klick auf einen Befehl schreibt ihn in die Textzeile.
-// <...> ist ein Platzhalter und wird dort gleich markiert.
+// <...> ist ein Platzhalter und wird dort gleich markiert. Per Rechtsklick wird alles ohne Platzhalter sofort gesendet.
 // Die Befehle nach Bots und eigene Menüs kommen aus YAML-Dateien im Docker.
 
 const c = (label, cmd) => ({ label, hint: cmd.split(' ')[0], cmd });
@@ -19,13 +19,7 @@ export const COMMANDS = {
     c('Nick ändern', '/nick <nick>'), c('Aktion', '/me <text>'), c('Abwesend', '/away <grund>'), c('Wieder da', '/back'),
   ],
   fish: [
-    c('Schlüssel setzen', '/setkey <ziel> cbc:<schlüssel>'), c('Schlüssel löschen', '/delkey <ziel>'),
-    c('Schlüssel tauschen', '/keyx <nick>'), c('Gespeicherte Schlüssel', '/fishlim'),
-    c('Topic verschlüsselt', '/topic+ <text>'), c('Notice verschlüsselt', '/notice+ <ziel> <text>'),
-  ],
-  modules: [
-    c('Modul laden', '/load <datei.py>'), c('Modul entladen', '/unload <datei.py>'), c('Modul neu laden', '/reload <datei.py>'),
-    c('Python-Module', '/py list'), c('Lua-Module', '/lua list'),
+    c('Topic verschlüsselt', '/topic+ <text>'), c('Notice verschlüsselt', '/notice+ <ziel> <text>'), c('Gespeicherte Schlüssel', '/fishlim'),
   ],
   nick: [
     c('Privat schreiben', '/query %s'), c('Whois', '/whois %s %s'), c('Notice', '/notice %s <text>'),
@@ -39,19 +33,20 @@ export const COMMANDS = {
 
 export const SLASH = [...new Set(Object.values(COMMANDS).flat().map((x) => x.cmd.split(' ')[0]).concat(
   ['/ctcp', '/discon', '/server', '/newserver', '/say', '/quote', '/clear', '/set', '/lastlog', '/names', '/who', '/allserv',
-    '/allchan', '/help', '/close', '/dcc', '/exec', '/quit', '/reconnect', '/wallops', '/echo']))].sort();
+    '/allchan', '/help', '/close', '/dcc', '/exec', '/quit', '/reconnect', '/wallops', '/echo',
+    '/setkey', '/delkey', '/keyx', '/load', '/unload', '/reload', '/np', '/skip', '/prev', '/play', '/pause']))].sort();
 
 // ---------- Menüs aus YAML ----------
 /** Setzt %s (Nick) und %c (Channel) ein; ohne Wert bleibt ein Platzhalter zum Ausfüllen. */
 export const fill = (cmd, { nick = '', channel = '' } = {}) => cmd.replace(/%[sc]/g,
   (p) => (p === '%s' ? nick || '<nick>' : channel || '<#channel>'));
 
-/** Macht aus den YAML-Einträgen Menüeinträge. put(text, channel) schreibt in die Textzeile. */
+/** Macht aus den YAML-Einträgen Menüeinträge. put(text, channel, send) schreibt in die Textzeile oder sendet. */
 export const entries = (items, put, ctx, channel = '') => items.map((x) => {
   if (x === '-') return '-';
   const at = x.channel || channel;
   return x.items ? { label: x.label, help: x.help, items: entries(x.items, put, ctx, at) }
-    : { label: x.label, help: x.help, hint: x.cmd.split(' ').find((w) => w.startsWith('!')) || x.cmd.split(' ')[0], run: () => put(fill(x.cmd, ctx), at) };
+    : { label: x.label, help: x.help, hint: x.cmd.split(' ').find((w) => w.startsWith('!')) || x.cmd.split(' ')[0], run: () => put(fill(x.cmd, ctx), at, x.send) };
 });
 
 const walk = (items) => items.flatMap((x) => (x === '-' ? [] : [x, ...walk(x.items || [])]));

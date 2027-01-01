@@ -1,13 +1,16 @@
 // Hauptprozess: Fenster, gemerkte Anmeldung und die Verbindung zum Docker.
-import { app, BrowserWindow, Menu, clipboard, ipcMain, safeStorage, shell, session } from 'electron';
+import { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, safeStorage, shell, session } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { AuthError, CertificateError, Link } from './link.js';
+import { spotify } from './spotify.js';
+import { checkStyle, emptyStyle, imageUrl, MAX_IMAGE } from './style.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const page = pathToFileURL(path.join(here, 'ui/index.html')).href;
-if (process.env.NGPRE_PROFILE) app.setPath('userData', process.env.NGPRE_PROFILE);
+// Ordner der ersten Versionen behalten, sonst wären Anmeldung und Zertifikat weg
+app.setPath('userData', process.env.NGPRE_PROFILE || path.join(app.getPath('appData'), 'NGpre IRC Client'));
 
 let win = null;
 let link = null;
@@ -22,12 +25,29 @@ function load() {
   try { return JSON.parse(fs.readFileSync(file(), 'utf8')); } catch { return {}; }
 }
 
+function write(name, data) {
+  fs.mkdirSync(path.dirname(name), { recursive: true });
+  fs.writeFileSync(`${name}.tmp`, JSON.stringify(data, null, 2), { mode: 0o600 });
+  fs.renameSync(`${name}.tmp`, name);
+}
+
 function save(changes) {
   const data = { ...load(), ...changes };
-  fs.mkdirSync(path.dirname(file()), { recursive: true });
-  fs.writeFileSync(`${file()}.tmp`, JSON.stringify(data, null, 2), { mode: 0o600 });
-  fs.renameSync(`${file()}.tmp`, file());
+  write(file(), data);
   return data;
+}
+
+// ---------- Stil ----------
+const styleFile = () => path.join(app.getPath('userData'), 'stil.json');
+function loadStyle() {
+  try { return checkStyle(JSON.parse(fs.readFileSync(styleFile(), 'utf8'))); } catch { return emptyStyle(); }
+}
+const FILTER = [{ name: 'NGpre-Stil', extensions: ['ngpre-stil'] }];
+async function pick(filters, limit) {
+  const { filePaths: [name] } = await dialog.showOpenDialog(win, { properties: ['openFile'], filters });
+  if (!name) return null;
+  if (fs.statSync(name).size > limit) throw new Error('Die Datei ist zu groß.');
+  return fs.readFileSync(name);
 }
 
 /** Nur mit echtem Schlüsselbund; sonst läge die Anmeldung lesbar auf der Platte. */
@@ -98,7 +118,10 @@ function describe(error) {
 const handlers = {
   async start() {
     const { host, port } = load();
-    const info = { host: host || '', port: port || 7697, canRemember: canRemember() };
+    const info = {
+      host: host || '', port: port || 7697, canRemember: canRemember(), version: app.getVersion(),
+      style: loadStyle(), canFade: process.platform !== 'linux',
+    };
     const known = token || storedToken();
     if (!host || !known) return { ...info, state: 'login' };
     try {
@@ -146,6 +169,29 @@ const handlers = {
     tell('status', { state: 'login', text: 'Abgemeldet.' });
   },
   request: ({ op, args }) => link.request(op, args),
+  'style.save': ({ style }) => { write(styleFile(), checkStyle(style)); },
+  'style.opacity': ({ value }) => { win.setOpacity(Math.min(1, Math.max(0.3, Number(value) / 100 || 1))); },
+  async 'style.export'({ style }) {
+    const { filePath } = await dialog.showSaveDialog(win, { defaultPath: 'mein.ngpre-stil', filters: FILTER });
+    if (!filePath) return false;
+    fs.writeFileSync(filePath, JSON.stringify(checkStyle(style), null, 2));
+    return true;
+  },
+  async 'style.import'() {
+    const data = await pick(FILTER, MAX_IMAGE * 1.5);
+    if (!data) return null;
+    let raw;
+    try { raw = JSON.parse(data.toString('utf8')); } catch { throw new Error('Die Datei ist beschädigt.'); }
+    return checkStyle(raw);
+  },
+  async 'style.image'() {
+    const data = await pick([{ name: 'Bilder', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }], MAX_IMAGE);
+    return data && imageUrl(data);
+  },
+  spotify: ({ what }) => {
+    if (!['np', 'skip', 'prev', 'play', 'pause'].includes(what)) throw new Error('Unbekannter Befehl');
+    return spotify(what);
+  },
   copy: ({ text }) => clipboard.writeText(String(text)),
   link: ({ url }) => openExternal(url),
   quit: () => app.quit(),
@@ -175,7 +221,7 @@ function createWindow() {
   session.defaultSession.setSpellCheckerLanguages([]);
   win = new BrowserWindow({
     width: 1180, height: 760, ...bounds, minWidth: 640, minHeight: 400, show: false,
-    title: 'NGpre IRC Client', backgroundColor: '#1e2126',
+    title: 'NGpre-IRC-Client', backgroundColor: '#1e2126',
     icon: path.join(here, '../build/icon.png'),
     webPreferences: {
       preload: path.join(here, 'preload.cjs'),
@@ -183,12 +229,14 @@ function createWindow() {
       spellcheck: false,        // würde Wörterbücher bei Google laden
     },
   });
+  const { opacity } = loadStyle();
+  if (opacity < 100) win.setOpacity(opacity / 100);
   win.once('ready-to-show', () => win.show());
   win.on('focus', () => win.flashFrame(false));
   win.on('close', () => save({ bounds: win.getNormalBounds() }));
   win.webContents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
-  win.webContents.session.setPermissionRequestHandler((_, permission, done) => done(permission === 'notifications'));
+  win.webContents.session.setPermissionRequestHandler((_, permission, done) => done(['notifications', 'local-fonts'].includes(permission)));
   win.webContents.on('before-input-event', (e, input) => {
     const key = input.key.toLowerCase();
     if (!app.isPackaged && input.control && input.shift && key === 'i') win.webContents.toggleDevTools();

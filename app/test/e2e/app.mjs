@@ -65,6 +65,7 @@ const launch = async () => {
 };
 const errors = [];
 const shot = async (page, name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }); };
+const heard = async (what) => { for (let i = 0; i < 80 && !what.test(peer.heard); i += 1) await sleep(50); assert.match(peer.heard, what); };
 const step = async (name, fn) => { await fn(); console.log(`ok - ${name}`); };
 let ui;
 let peer;
@@ -88,7 +89,7 @@ try {
     await page.click('#menubar >> text=NGpre');
     await page.click('.popup >> text=Netze');
     await page.click('dialog >> text=Neu');
-    const box = page.locator('dialog .stack').last();
+    const box = page.locator('dialog .split > .stack').last();
     await box.locator('input').first().fill('Testnetz');
     await box.locator('textarea').nth(0).fill(`localhost:+${irc}`);
     await box.locator('textarea').nth(1).fill('#NGPre.Talk');
@@ -138,11 +139,13 @@ try {
     await page.click('.popup >> text=Release anzeigen >> nth=0');
     assert.equal(await page.inputValue('#input'), '!pre <release>');
     await page.waitForSelector('.tab.active:has-text("#NGPre.Talk")');
+    await page.fill('#input', '');
     peer.write('NICK N3wsB0t\r\n');
     await page.click('.user:has-text("N3wsB0t")', { button: 'right' });
     await page.hover('.popup >> text=Befehle des Bots');
-    await page.click('.popup >> text=Alle Feeds');
-    assert.equal(await page.inputValue('#input'), '/msg N3wsB0t !list');
+    await page.click('.popup >> text=Alle Feeds');         // Rechtsklick sendet sofort
+    await heard(/PRIVMSG N3wsB0t :!list/);
+    assert.equal(await page.inputValue('#input'), '');
     fs.mkdirSync(`${dir}/config/menus`);
     fs.writeFileSync(`${dir}/config/menus/50-meins.yaml`, 'menu: Meins\nwhere: [bar, nick]\nitems: [{label: Gruß, cmd: "hallo %s in %c"}]\n');
     await page.click('#menubar >> text=Ansicht');
@@ -153,13 +156,132 @@ try {
     await page.click('.user:has-text("N3wsB0t")', { button: 'right' });
     await page.hover('.popup >> text=Meins');
     await page.click('.popup >> text=Gruß');
-    assert.equal(await page.inputValue('#input'), 'hallo N3wsB0t in #NGPre.Talk');
+    await heard(/PRIVMSG #NGPre.Talk :hallo N3wsB0t in #NGPre.Talk/);
     await page.fill('#input', '!traced');
     await page.press('#input', 'Tab');
     assert.match(await page.inputValue('#input'), /^!tracedupe/);
     await page.fill('#input', '');
     peer.write('NICK peer\r\n');
     await page.waitForSelector('.user:has-text("peer")');
+  });
+
+  await step('Hilfe, Name und Schlüsseltausch direkt, nichts in der Textzeile', async () => {
+    await page.fill('#input', '');
+    await page.click('#menubar >> text=Hilfe');
+    await page.click('.popup >> text=Alle Befehle anzeigen');
+    await page.waitForSelector('.msg:has-text("User defined commands")');
+    await page.click('#menubar >> text=Hilfe');
+    await page.click('.popup >> text=Über');
+    await page.waitForSelector('dialog:has-text("App 0.3.0, Docker 0.3.0")');
+    await page.click('dialog >> text=Schließen');
+    await page.click('.user:has-text("peer")', { button: 'right' });
+    await page.click('.popup >> text=FiSH-Schlüssel tauschen');
+    await heard(/NOTICE peer :DH1080_INIT \S+ CBC/);
+    await page.click('#log', { button: 'right' });
+    await page.click('.popup >> text=Channel');
+    await page.click('.popup >> text=Channelliste');
+    await page.waitForSelector('dialog:has-text("#NGPre.Talk")');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('dialog', { state: 'hidden' });
+    peer.write('PRIVMSG zero :\x01VERSION\x01\r\n');
+    await heard(/VERSION NGpre-IRC-Client 0\.3\.0/);
+    assert.equal(await page.inputValue('#input'), '');
+  });
+
+  await step('Channelmodi, Lag und Nickliste', async () => {
+    await page.click('.tab:has-text("#NGPre.Talk")');
+    await page.waitForSelector('#modes button:not(:disabled)');
+    await page.click('#modes button:text-is("T")');
+    await heard(/MODE #NGPre.Talk \+t/);
+    await page.waitForSelector('#modes button.on:text-is("T")');
+    await page.waitForSelector('#lag:not([hidden])');
+    await page.click('#menubar >> text=Ansicht');
+    await page.click('.popup >> text=Laganzeige');
+    await page.waitForSelector('#lag', { state: 'hidden' });
+    await page.click('#menubar >> text=Ansicht');
+    await page.click('.popup >> text=Laganzeige');
+    await page.waitForSelector('#lag:not([hidden])');
+  });
+
+  await step('Module im eigenen Fenster', async () => {
+    fs.writeFileSync(`${dir}/data/addons/probe.py`, "import hexchat\n__module_name__='Probe'\n__module_version__='1.0'\n__module_description__='Test'\n");
+    await page.click('#menubar >> text=Module');
+    await page.click('dialog tr:has-text("probe.py") >> text=Laden');
+    await page.waitForSelector('dialog tr:has-text("Probe") >> text=Entladen');
+    await page.fill('dialog [placeholder^=Nick]', '#NGPre.Talk');
+    await page.fill('dialog [placeholder=Schlüssel]', 'geheim');
+    await page.click('dialog >> text=Schlüssel setzen');
+    await page.waitForSelector('dialog tr:has-text("#NGPre.Talk"):has-text("CBC")');
+    await shot(page, '6-module');
+    await page.click('dialog tr:has-text("#NGPre.Talk") >> text=Löschen');
+    await page.waitForSelector('dialog >> text=Noch keine Schlüssel');
+    await page.click('dialog tr:has-text("Probe") >> text=Entladen');
+    await page.waitForSelector('dialog tr:has-text("probe.py") >> text=Laden');
+    await page.click('dialog >> text=Schließen');
+  });
+
+  await step('Stil ändern, exportieren, zurücksetzen, importieren', async () => {
+    fs.copyFileSync(path.join(root, 'app/build/icon.png'), `${dir}/bild.png`);
+    await ui.app.evaluate(({ dialog }, d) => {
+      dialog.showSaveDialog = async () => ({ filePath: `${d}/a.ngpre-stil` });
+      dialog.showOpenDialog = async (_, o) => ({ filePaths: [o.filters[0].name === 'Bilder' ? `${d}/bild.png` : `${d}/a.ngpre-stil`] });
+    }, dir);
+    const v = (name) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
+    const open = async () => { await page.click('#menubar >> text=Ansicht'); await page.click('.popup >> text=Schrift, Farben'); };
+    const old = await v('--accent');
+    await open();
+    await page.locator('dialog .swatches input').nth(6).fill('#ff00aa');
+    await page.locator('dialog [list=fonts]').first().fill('DejaVu Serif');
+    await page.locator('dialog [list=fonts]').first().blur();
+    await page.click('dialog >> text=Bild wählen');
+    await page.waitForSelector('dialog >> text=Bild entfernen');
+    await shot(page, '7-stil');
+    await page.click('dialog footer >> text=Exportieren');
+    await page.click('dialog >> text=Abbrechen');
+    await page.waitForFunction((want) => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === want, old);
+    await open();
+    await page.click('dialog footer >> text=Importieren');
+    await page.waitForSelector('dialog >> text=Bild entfernen');
+    await page.click('dialog >> text=Speichern');
+    await page.waitForSelector('dialog', { state: 'hidden' });
+    assert.equal(await v('--accent'), '#ff00aa');
+    assert.equal(await v('--font'), '"DejaVu Serif"');
+    await shot(page, '8-bild');
+    await open();
+    await page.click('dialog >> text=Zurücksetzen');
+    await page.click('dialog >> text=Speichern');
+    await page.waitForSelector('dialog', { state: 'hidden' });
+    assert.equal(await v('--accent'), old);
+    await page.click('#menubar >> text=NGpre');
+    await page.click('.popup >> text=Einstellungen');
+    await shot(page, '9-einstellungen');
+    await page.click('dialog >> text=Abbrechen');
+    await page.click('#menubar >> text=NGpre');
+    await page.click('.popup >> text=Netze');
+    await shot(page, '10-netze');
+    for (const sel of ['.body']) assert.ok(await page.evaluate((q) => { const b = document.querySelector(`dialog ${q}`); return b.scrollHeight <= b.clientHeight; }, sel), `Netze scrollt: ${sel}`);
+    await page.click('dialog >> text=Abbrechen');
+  });
+
+  await step('Benachrichtigung: Netz, darunter Nutzer und Nachricht', async () => {
+    await page.evaluate(() => {
+      window.notes = [];
+      window.Notification = class { constructor(title, o) { window.notes.push([title, o.body]); } };
+      document.hasFocus = () => false;
+    });
+    peer.write('PRIVMSG zero :na du\r\nPRIVMSG #NGPre.Talk :zero: hier auch\r\n');
+    await page.waitForFunction(() => window.notes.length === 2);
+    assert.deepEqual(await page.evaluate(() => window.notes), [['Testnetz', 'peer - na du'], ['Testnetz #NGPre.Talk', 'peer - zero: hier auch']]);
+    await page.evaluate(() => { delete document.hasFocus; });
+    await page.click('.tab:has-text("peer")');
+    await page.click('.tab:has-text("#NGPre.Talk")');
+  });
+
+  await step('Spotify auf diesem Rechner', async () => {
+    await page.fill('#input', '/np');
+    await page.press('#input', 'Enter');
+    if (process.env.NGPRE_SPOTIFY) await heard(/ACTION is listening to \x02Probelied\x0f by \x02Anna, Bernd\x0f/);
+    else await page.waitForSelector('#banner:has-text("Spotify läuft auf diesem Rechner nicht")');
   });
 
   await step('Verlauf lädt beim Hochscrollen nach und bleibt an der Stelle', async () => {

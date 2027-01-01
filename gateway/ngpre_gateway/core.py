@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import configparser
 import json
 import logging
 import os
@@ -16,10 +17,11 @@ from .store import Store
 log = logging.getLogger("ngpre.core")
 KINDS = {1: "server", 2: "channel", 3: "query", 4: "notices", 5: "snotices"}
 LINE_LIMIT = 8 * 1024 * 1024
+SCRIPTS = (".py", ".lua")
 # events the app gets as they are, apart from sid -> buffer
 PASS = {"typing", "clear", "beep", "flash", "focus", "input", "message", "open_url", "open_networks",
         "chanlist.start", "chanlist.item", "chanlist.end", "rawlog", "search", "dcc", "dcc.del", "ask",
-        "lag", "menu", "menu.del"}
+        "menu", "menu.del"}
 
 
 class Core:
@@ -39,6 +41,7 @@ class Core:
     def _reset(self) -> None:
         self.sessions: dict[int, dict[str, Any]] = {}     # sid -> live state
         self.servers: dict[int, dict[str, Any]] = {}
+        self.modules: list[dict[str, Any]] = []
         self.menus: dict[tuple, dict[str, Any]] = {}
         self.asks: dict[int, dict[str, Any]] = {}
         self.dccs: dict[int, dict[str, Any]] = {}
@@ -178,6 +181,13 @@ class Core:
             else:
                 self.servers.setdefault(ev["srv"], {}).update({k: v for k, v in ev.items() if k != "ev"})
             self.emit(ev)
+        elif kind == "lag":
+            if ev["srv"] in self.servers:
+                self.servers[ev["srv"]]["lag"] = ev["ms"]
+                self.emit(ev)
+        elif kind == "modules":
+            self.modules = ev["modules"]
+            self.emit({"ev": "modules"})
         elif "sid" in ev:
             self._session_event(kind, ev)
         elif kind in PASS:
@@ -231,6 +241,21 @@ class Core:
             self.dccs[ev["id"]] = ev
         elif kind == "dcc.del":
             self.dccs.pop(ev["id"], None)
+
+    def module_state(self) -> dict[str, Any]:
+        """Loaded modules, files that could be loaded, and who has a FiSH key (never the key)."""
+        loaded = [{**m, "own": Path(m["file"] or "").suffix in SCRIPTS, "file": Path(m["file"] or "").name}
+                  for m in self.modules]
+        names = {m["file"] for m in loaded}
+        files = sorted(p.name for p in self.addons.iterdir() if p.suffix in SCRIPTS and p.name not in names)
+        keys = configparser.RawConfigParser(strict=False, interpolation=None, delimiters=("=",))
+        try:
+            keys.read_string((self.dir / "addon_fishlim.conf").read_text("utf-8", "replace"))
+        except (OSError, configparser.Error):
+            pass
+        return {"modules": loaded, "files": files,
+                "fish": [{"target": s.replace("~", "[").replace("!", "]"), "mode": "CBC" if keys.get(s, "mode", fallback="1") == "2" else "ECB"}
+                         for s in keys.sections()]}
 
     def snapshot(self) -> dict[str, Any]:
         return {"running": self.ready.is_set(), "version": self.version,

@@ -4,7 +4,7 @@ identity:
   nick2: MeinNick_
   nick3: MeinNick__
   username: ngpre
-  realname: NGpre IRC Client
+  realname: NGpre-IRC-Client
 
 networks:
   - name: NGpre
@@ -21,7 +21,7 @@ networks:
   #   commands: ["msg NickServ help"]
   #   allow_invalid_cert: true   # nur für BNCs mit selbst erstelltem Zertifikat
 
-# Beliebige ZoiteChat-Einstellungen, wie bei /set
+# Beliebige Einstellungen des Kerns, wie bei /set
 core:
   away_timeout: 60
   net_auto_reconnect: true

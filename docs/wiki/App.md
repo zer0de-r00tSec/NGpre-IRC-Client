@@ -22,6 +22,18 @@ GNOME Keyring oder KWallet. Abmelden geht jederzeit im Menü **NGpre**, auch fü
 | Bild hoch/runter | Im Verlauf blättern, mit Strg das Fenster wechseln |
 | Strg+F, Strg+S | Suchen, Netze |
 
-Ein Klick auf einen Menübefehl schreibt ihn in die Textzeile, gesendet wird erst mit Enter.
+Ein Rechtsklick-Befehl wird sofort ausgeführt, ebenso Hilfe und Module. Fehlt noch etwas (`<...>`), landet er in der
+Textzeile und die Stelle ist markiert. Befehle aus der Menüleiste stehen erst in der Textzeile, gesendet wird mit Enter.
 
 ![Rechtsklick auf einen Nick](images/rechtsklick.png)
+
+## Aussehen
+
+Unter **NGpre > Einstellungen** stehen Schriftart, Laganzeige, Nickliste und Channelmodi. **Farben und Hintergrund** ändert
+jede Farbe, setzt ein Hintergrundbild und macht das Fenster unter Windows und macOS durchsichtig. Der Stil gilt für das
+Gerät und lässt sich als `.ngpre-stil` exportieren und importieren.
+
+## Spotify
+
+`/np` schreibt den laufenden Titel in den Channel, `/play`, `/pause`, `/skip` und `/prev` steuern Spotify. Das läuft in der
+App, also auf dem Rechner, an dem du sitzt.

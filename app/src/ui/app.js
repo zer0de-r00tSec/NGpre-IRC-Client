@@ -2,6 +2,7 @@ import { $, closeMenus, dialog, el, menuOpen, openMenu } from './dom.js';
 import * as D from './dialogs.js';
 import { complete, links, parse, sortUsers, strip, time } from './format.js';
 import { botItems, entries, COMMANDS, SLASH, words } from './menus.js';
+import { style } from './style.js';
 
 const api = window.ngpre;
 const { req } = D;
@@ -71,6 +72,7 @@ function applyState(st) {
   S.dccs = new Map(st.dccs.map((d) => [d.id, d]));
   S.running = st.running;
   S.version = st.version;
+  S.gateway = st.gateway || '';
   for (const o of st.open) openBuffer(o);
   applyConfig(st.config);
   applyCommands(st.commands || { menus: [], errors: [] });     // fehlt bei älterem Docker
@@ -96,6 +98,7 @@ function applyConfig(config) {
   S.config = config;
   S.ui = { ...D.UI, ...config.ui };
   const root = document.documentElement;
+  style.apply();
   const light = S.ui.theme === 'light' || (S.ui.theme === 'auto' && matchMedia('(prefers-color-scheme: light)').matches);
   root.classList.toggle('light', light);
   root.style.setProperty('--size', `${S.ui.size}px`);
@@ -104,6 +107,7 @@ function applyConfig(config) {
   root.style.setProperty('--users', `${localStorage.users || 150}px`);
   $('#log').classList.toggle('notimes', !S.ui.times);
   drawUsers();
+  drawHead();
 }
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (S.config) applyConfig(S.config); });
 
@@ -160,7 +164,9 @@ const events = {
   'user.add': onUser, 'user.update': onUser,
   'user.del': (e) => { S.users.get(e.buffer)?.delete(e.nick); drawUsers(); },
   'user.clear': (e) => { S.users.get(e.buffer)?.clear(); drawUsers(); },
-  server: onServer, nick: onServer, lag: () => {},
+  server: onServer, nick: onServer,
+  lag(e) { const s = S.servers.get(e.srv); if (s) { s.lag = e.ms; drawLag(); } },
+  modules: () => S.modulesChanged?.(),
   'server.close': (e) => { S.servers.delete(e.srv); drawTree(); },
   clear: (e) => { if (e.buffer === S.active) $('#log').replaceChildren(); },
   input: (e) => { if (e.buffer === S.active) { input.value = e.text; grow(); } },
@@ -386,7 +392,9 @@ function onLine(e) {
   }
   if (S.ui.notify && !document.hasFocus() && (e.level === 3 || (e.level === 2 && b.kind === 'query'))) {
     const [who, ...rest] = strip(e.text).split('\t');
-    const n = new Notification(`${who} · ${title(b)}`, { body: rest.join(' ').slice(0, 200), silent: false });
+    const n = new Notification(`${b.network || 'NGpre'}${b.kind === 'channel' ? ` ${b.name}` : ''}`, {
+      body: `${bareNick(who)} - ${rest.join(' ')}`.slice(0, 250), silent: false,
+    });
     n.onclick = () => { window.focus(); select(b.id); };
     api.call('flash');
   }
@@ -451,15 +459,15 @@ log.addEventListener('contextmenu', (e) => {
   const picked = String(getSelection());
   const { url } = e.target.dataset;
   const line = e.target.closest('.ln');
-  const who = line && strip($('.who', line).textContent).replace(/^[<*\s@%+&~-]+|[>\s]+$/g, '');
+  const who = line && bareNick($('.who', line).textContent);
   const known = who && S.users.get(S.active)?.has(who);
   openMenu([
     { label: 'Kopieren', off: !picked && !line, run: () => api.call('copy', { text: picked || line.innerText.replace(/\n/g, ' ') }) },
     ...(url ? [{ label: 'Adresse öffnen', run: () => api.call('link', { url }) }, { label: 'Adresse kopieren', run: () => api.call('copy', { text: url }) }] : []),
     { label: 'Danach suchen', off: !picked, run: () => openSearch(picked) },
     ...(known ? ['-', { label: who, items: nickMenu(who) }] : []),
-    '-', ...yaml('text').map((m) => ({ label: m.menu, items: put(m.items) })),
-    { label: 'Channel', items: cmds('channel') }, { label: 'FiSH', items: cmds('fish') },
+    '-', ...yaml('text').map((m) => ({ label: m.menu, items: put(m.items, '', true) })),
+    { label: 'Channel', items: cmds('channel', '', true) }, { label: 'FiSH', items: fishMenu() },
   ], e.clientX, e.clientY);
 });
 
@@ -510,8 +518,48 @@ function drawHead() {
   head.replaceChildren(...(b.topic ? spans(b.topic) : [el('span.hint', {}, b.kind === 'server' ? srv?.host || title(b) : title(b))]));
   head.title = strip(b.topic || '') + (b.modes ? `\n${b.modes}` : '');
   $('#nick').textContent = srv?.nick || S.config?.identity.nick || '';
-  document.title = `${title(b)} - NGpre IRC Client`;
+  document.title = `${title(b)} - NGpre-IRC-Client`;
+  drawModes(b, srv);
+  drawLag();
 }
+
+const MODES = { t: 'Topic nur durch Ops', n: 'Keine Nachrichten von außen', s: 'Geheim', i: 'Nur mit Einladung', p: 'Privat', m: 'Moderiert', k: 'Schlüssel', l: 'Nutzerzahl begrenzt' };
+function drawModes(b, srv) {
+  const bar = $('#modes');
+  bar.hidden = !S.ui.modes || b.kind !== 'channel' || !b.joined;
+  if (bar.hidden) return;
+  const on = new Set((b.modes || '').split(' ')[0].replace('+', ''));
+  const mine = S.users.get(b.id)?.get(srv?.nick)?.prefix || '';
+  const op = /[~&@%!.]/.test(mine);
+  const rest = [...on].filter((m) => !MODES[m]).join('');
+  bar.replaceChildren(...Object.entries(MODES).map(([m, label]) => el(`button${on.has(m) ? '.on' : ''}`, {
+    type: 'button', disabled: !op, title: `+${m}: ${label}${op ? '' : ' (ändern nur als Op)'}`, 'aria-pressed': String(on.has(m)),
+    onclick: () => setMode(b, m, !on.has(m)),
+  }, m.toUpperCase())), rest && el('span.hint', { title: 'Weitere Modi' }, `+${rest}`));
+}
+async function setMode(b, m, on) {
+  let value = '';
+  if (m === 'k' || (m === 'l' && on)) {
+    const field = el('input', { type: m === 'l' ? 'number' : 'text', min: 1, required: true });
+    if (!await dialog({ title: `${MODES[m]} ${b.name}`, body: D.field(m === 'l' ? 'Höchstens so viele Nutzer' : on ? 'Neuer Schlüssel' : 'Jetziger Schlüssel', field), okText: on ? 'Setzen' : 'Entfernen' })) return;
+    value = ` ${field.value.trim()}`;
+  }
+  ask('input', { buffer: b.id, text: `/mode ${b.name} ${on ? '+' : '-'}${m}${value}` });
+}
+function drawLag() {
+  const srv = serverOf(active());
+  const box = $('#lag');
+  box.hidden = S.ui.lag === 'off' || !srv?.connected;
+  if (box.hidden) return;
+  const ms = srv.lag;
+  const known = ms > 0;
+  $('span', box).textContent = S.ui.lag === 'bar' ? '' : `Lag ${known ? (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`) : '–'}`;
+  $('i', box).hidden = S.ui.lag === 'text';
+  $('b', box).style.width = `${known ? Math.max(4, Math.min(100, Math.sqrt(ms / 3000) * 100)) : 0}%`;
+  box.className = ms > 1500 ? 'bad' : ms > 500 ? 'warn' : '';
+  box.title = known ? `Antwortzeit des IRC-Servers: ${ms} ms` : 'Noch nicht gemessen';
+}
+const bareNick = (who) => strip(who).replace(/^[<*\s@%+&~-]+|[>\s]+$/g, '');
 $('#topic').addEventListener('click', (e) => { const { url } = e.target.dataset; if (url) api.call('link', { url }); });
 $('#topic').addEventListener('dblclick', () => { const b = active(); if (b?.kind === 'channel') insert(`/topic ${strip(b.topic || '')}`); });
 
@@ -541,6 +589,7 @@ function drawUsers() {
     const b = active();
     const on = S.ui.users && b?.kind === 'channel';
     $('#users').classList.toggle('off', !on);
+    if (b) drawModes(b, serverOf(b));
     if (!on) return;
     const list = sortUsers(S.users.get(b.id)?.values() || [], serverOf(b)?.nick_prefixes);
     const ops = list.filter((u) => u.prefix && !'+%'.includes(u.prefix)).length;
@@ -576,17 +625,46 @@ function insert(text) {
   if (m) input.setSelectionRange(m.index, m.index + m[0].length);
   else input.setSelectionRange(text.length, text.length);
 }
-const cmds = (group, nick = '') => COMMANDS[group].map(({ label, hint, cmd }) => ({
-  label, hint, run: () => insert(cmd.replaceAll('%s', nick)),
+/** Vollständige Befehle sofort senden, sonst zum Ausfüllen in die Textzeile. */
+function fire(text) {
+  if (/<[^>]+>/.test(text)) { insert(text); return; }
+  const query = /^\/query (\S+)$/.exec(text);
+  if (query) S.wanted = query[1].toLowerCase();
+  if (!spotify(text)) send(text);
+}
+const cmds = (group, nick = '', now = Boolean(nick)) => COMMANDS[group].map(({ label, hint, cmd }) => ({
+  label, hint, run: () => (now ? fire : insert)(cmd.replaceAll('%s', nick)),
 }));
+
+const SPOTIFY = [['Was läuft gerade (sendet an den Channel)', '/np'], ['Weiter', '/play'], ['Pause', '/pause'], ['Nächster Titel', '/skip'], ['Voriger Titel', '/prev']];
+/** Spotify läuft auf diesem Rechner und nicht im Docker, darum führt die App diese Befehle selbst aus. */
+function spotify(text) {
+  const what = /^\/(np|skip|prev|play|pause)\s*$/i.exec(text)?.[1].toLowerCase();
+  if (!what) return false;
+  const buffer = S.active;
+  api.call('spotify', { what }).then((line) => line && ask('input', { buffer, text: `/me ${line}` })).catch(fail);
+  return true;
+}
+
+function fishMenu() {
+  const b = active();
+  const key = { label: 'Schlüssel setzen', hint: '/setkey', run: () => insert(`/setkey ${b?.name || '<ziel>'} cbc:<schlüssel>`) };
+  const del = { label: 'Schlüssel löschen', hint: '/delkey', run: () => insert(`/delkey ${b?.name || '<ziel>'}`) };
+  const swap = (nick) => ({ label: nick, run: () => fire(`/keyx ${nick}`) });
+  const me = serverOf(b)?.nick;
+  const others = sortUsers(S.users.get(b?.id)?.values() || []).map((u) => u.nick).filter((n) => n !== me);
+  return [b?.kind === 'query' ? { ...swap(b.name), label: `Schlüssel tauschen mit ${b.name}`, hint: '/keyx' }
+    : { label: 'Schlüssel tauschen mit', items: others.slice(0, 300).map(swap) }, key, del, '-', ...cmds('fish', '', true)];
+}
 // Menüs aus YAML
 const yaml = (place) => S.commands.filter((m) => m.where.includes(place));
-const put = (items, nick = '') => entries(items, (text, channel) => {
+const put = (items, nick = '', now = Boolean(nick)) => entries(items, (text, channel, sendNow) => {
   // Bot-Befehle gehören in einen Channel: vom Server-Fenster aus dorthin wechseln
   const to = active()?.kind === 'server' && channel
     && [...S.buffers.values()].find((b) => b.open && b.joined && b.name.toLowerCase() === channel.toLowerCase());
   if (to) select(to.id);
-  insert(text);
+  // Rechtsklick sendet sofort; send in der YAML-Datei entscheidet sonst
+  if (sendNow ?? now) fire(text); else insert(text);
 }, { nick, channel: active()?.kind === 'channel' ? active().name : '' });
 function applyCommands({ menus, errors }) {
   S.commands = menus;
@@ -594,7 +672,7 @@ function applyCommands({ menus, errors }) {
   if (errors.length) fail(new Error(`Menü übersprungen. ${errors.join(' | ')}`));
 }
 const scriptMenu = (test, nick = '') => [...S.menus.values()].filter((m) => m.cmd && test(m)).map((m) => ({
-  label: m.label.replaceAll('_', ''), check: m.state, off: !m.enable, run: () => insert(`/${m.cmd.replaceAll('%s', nick)}`),
+  label: m.label.replaceAll('_', ''), check: m.state, off: !m.enable, run: () => fire(`/${m.cmd.replaceAll('%s', nick)}`),
 }));
 const isNickMenu = (m) => m.path.startsWith('$NICK');
 function nickMenu(nick) {
@@ -637,7 +715,10 @@ const MENUBAR = [
     '-', { label: 'Beenden', run: () => api.call('quit') }]],
   ['Ansicht', () => [
     { label: 'Nickliste', check: S.ui.users, run: () => toggle('users') },
+    { label: 'Channelmodi', check: S.ui.modes, run: () => toggle('modes') },
+    { label: 'Laganzeige', check: S.ui.lag !== 'off', run: () => ask('config.set', { ui: { ...S.config.ui, lag: S.ui.lag === 'off' ? 'both' : 'off' } }) },
     { label: 'Uhrzeit', check: S.ui.times, run: () => toggle('times') },
+    '-', { label: 'Schrift, Farben und Hintergrund', run: () => D.look(S.config) },
     { label: 'Menüs neu laden', run: () => ask('menus.reload') },
     '-', { label: 'Im Verlauf suchen', hint: 'Strg+F', run: () => openSearch() },
     { label: 'Alte Verläufe', run: () => D.archive(S.buffers, select) }, { label: 'DCC', run: () => D.dccs(S.dccs) }]],
@@ -647,23 +728,33 @@ const MENUBAR = [
       return { label: `${n.name} ${on ? 'trennen' : 'verbinden'}`, run: () => ask(on ? 'disconnect' : 'connect', { network: n.name }) };
     }), '-', { label: 'Netze bearbeiten', run: showNetworks }]],
   ['Channel', () => cmds('channel')],
-  ['Nutzer', () => [...cmds('user'), '-', ...cmds('self')]],
-  ['FiSH', () => cmds('fish')],
-  ['Module', () => { const s = scriptMenu((m) => !isNickMenu(m)); return [...cmds('modules'), ...(s.length ? ['-', ...s] : [])]; }],
+  ['Nutzer', () => [...cmds('user'), '-', ...cmds('self'), { label: 'Spotify', items: SPOTIFY.map(([label, cmd]) => ({ label, hint: cmd, run: () => fire(cmd) })) }]],
+  ['Module', null],
   ['Hilfe', () => [
-    { label: 'Befehle anzeigen', hint: '/help', run: () => insert('/help') },
+    { label: 'Alle Befehle anzeigen', hint: '/help', help: 'Nur du siehst die Ausgabe', run: () => send('/help') },
+    { label: 'Hilfe zu einem Befehl', hint: '/help', run: () => insert('/help <befehl>') },
     { label: 'Projektseite', run: () => api.call('link', { url: 'https://github.com/zer0de-r00tSec/NGpre-IRC-Client' }) },
-    { title: `ZoiteChat-Kern ${S.version || '-'}` }]],
+    { label: 'Über', run: about }]],
 ];
+const showModules = () => D.modules(S, {
+  run: (text) => send(text), scripts: () => scriptMenu((m) => !isNickMenu(m)), nicks: () => [...new Set([...S.users.values()].flatMap((u) => [...u.keys()]))],
+});
+const about = () => dialog({
+  title: 'NGpre-IRC-Client', okText: null, cancelText: 'Schließen',
+  body: [el('p', {}, `App ${S.appVersion}, Docker ${S.gateway || 'älter als 0.3'}`),
+    el('p.hint', {}, `Eigener Fork: Der IRC-Kern stammt von ZoiteChat ${S.version} (Nachfolger von HexChat und XChat). Lizenz: GPL 2.0 oder neuer, ohne Gewährleistung.`),
+    el('div.buttons', {}, ['https://github.com/zer0de-r00tSec/NGpre-IRC-Client', 'https://github.com/ZoiteChat/zoitechat'].map((url, i) => el('button', { type: 'button', onclick: () => api.call('link', { url }) }, i ? 'ZoiteChat' : 'Quelltext')))],
+});
 const confirm = (head, text) => dialog({ title: head, body: el('p', {}, text), okText: 'Ja' });
 function drawMenubar() {
   closeMenus();
   const extra = new Map();
   for (const m of yaml('bar')) extra.set(m.menu, [...(extra.get(m.menu) || []), ...m.items]);
   const own = [...extra.keys()].filter((name) => !MENUBAR.some(([label]) => label === name));
-  const all = MENUBAR.map(([label, items]) => [label, extra.has(label) ? () => [...items(), '-', ...put(extra.get(label))] : items]);
+  const all = MENUBAR.map(([label, items]) => [label, items && extra.has(label) ? () => [...items(), '-', ...put(extra.get(label))] : items]);
   all.splice(-2, 0, ...own.map((name) => [name, () => put(extra.get(name))]));   // vor Module und Hilfe
   $('#menubar').replaceChildren(...all.map(([label, items]) => {
+    if (!items) return el('button', { type: 'button', role: 'menuitem', onclick: () => { closeMenus(); showModules(); } }, label);
     const show = (e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu(items(), r.left, r.bottom, { by: e.currentTarget }); };
     return el('button', {
       type: 'button', role: 'menuitem', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
@@ -691,6 +782,7 @@ async function submit() {
   const b = active();
   const text = input.value.replace(/\n+$/, '');
   if (!b || !text.trim() || S.offline) return;
+  if (spotify(text)) { input.value = ''; grow(); return; }
   const count = text.split('\n').length;
   if (count > 4 && !await confirm('Mehrere Zeilen senden?', `${count} Zeilen werden einzeln gesendet.`)) return;
   const m = /^\/(?:join|query|j|q)\s+([^\s,]+)/i.exec(text);
@@ -768,6 +860,8 @@ document.querySelectorAll('.grip').forEach((grip) => grip.addEventListener('poin
 
 // ---------- Start ----------
 const info = await api.call('start');
+S.appVersion = info.version;
+style.start(info);
 if (info.state === 'login') showLogin(info);
 else if (info.state === 'offline') {
   $('#main').hidden = false;

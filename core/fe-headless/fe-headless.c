@@ -1,4 +1,4 @@
-/* NGpre IRC Client - headless frontend for the ZoiteChat core.
+/* NGpre-IRC-Client - headless frontend for the ZoiteChat core.
  *
  * Replaces the GTK frontend. Every fe_* call of the core becomes one JSON
  * line on a socket that the gateway hands over (NGPRE_CORE_FD); commands from
@@ -25,6 +25,9 @@
 #include "../common/zoitechatc.h"
 #include "../common/cfgfiles.h"
 #include "../common/outbound.h"
+#define PLUGIN_C
+typedef struct session zoitechat_context;
+#include "../common/zoitechat-plugin.h"
 #include "../common/plugin.h"
 #include "../common/server.h"
 #include "../common/servlist.h"
@@ -54,6 +57,8 @@ typedef struct
 	void *cb_no;
 	void *ud;
 } ask_entry;
+
+extern GSList *plugin_list;		/* plugin.c */
 
 static GMainLoop *main_loop;
 static int core_fd = -1;
@@ -342,7 +347,8 @@ void
 fe_set_lag (server *serv, long lag)
 {
 	JsonBuilder *b = ev_serv ("lag", serv);
-	put_int (b, "ms", lag);
+	/* -1: no answer yet, so it is at least the time since the question */
+	put_int (b, "ms", lag == -1 && serv->lag_sent ? make_ping_time () - serv->lag_sent : lag);
 	out_send (b);
 }
 
@@ -706,6 +712,32 @@ fe_input_add (int sok, int flags, void *func, void *data)
 	return tag;
 }
 
+/* ---------- modules ---------- */
+
+void
+fe_pluginlist_update (void)
+{
+	JsonBuilder *b = ev_new ("modules");
+	GSList *l;
+
+	json_builder_set_member_name (b, "modules");
+	json_builder_begin_array (b);
+	for (l = plugin_list; l; l = l->next)
+	{
+		zoitechat_plugin *pl = l->data;
+		if (!pl->version || !pl->version[0])
+			continue;
+		json_builder_begin_object (b);
+		put_str (b, "name", pl->name);
+		put_str (b, "version", pl->version);
+		put_str (b, "desc", pl->desc);
+		put_str (b, "file", pl->filename);
+		json_builder_end_object (b);
+	}
+	json_builder_end_array (b);
+	out_send (b);
+}
+
 /* ---------- commands from the gateway ---------- */
 
 static const char *
@@ -1051,7 +1083,6 @@ void fe_notify_ask (char *name, char *networks) {}
 void fe_progressbar_start (struct session *sess) {}
 void fe_progressbar_end (struct server *serv) {}
 void fe_url_add (const char *text) {}
-void fe_pluginlist_update (void) {}
 void fe_buttons_update (struct session *sess) {}
 void fe_dlgbuttons_update (struct session *sess) {}
 void fe_set_nonchannel (struct session *sess, int state) {}

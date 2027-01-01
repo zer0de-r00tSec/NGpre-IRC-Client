@@ -1,4 +1,4 @@
-# NGpre IRC Client
+# NGpre-IRC-Client
 
 Ein IRC-Client auf Basis von [ZoiteChat](https://github.com/ZoiteChat/zoitechat), dem HexChat-Nachfolger. Der Kern läuft
 dauerhaft in Docker und bleibt online. Bedient wird er mit einer App in einem eigenen Fenster, ohne Browser.

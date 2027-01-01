@@ -9,6 +9,7 @@ import ssl
 import time
 from typing import Any
 
+from . import __version__
 from .config import ConfigError
 from .core import Core
 from .crypto import check_password, hash_password
@@ -164,7 +165,7 @@ class Gateway:
         return client
 
     def state(self) -> dict[str, Any]:
-        return {"ev": "state", "buffers": self.store.buffers(), "config": self.core.config.public(),
+        return {"ev": "state", "gateway": __version__, "buffers": self.store.buffers(), "config": self.core.config.public(),
                 "commands": self.commands(), **self.core.snapshot()}
 
     def commands(self) -> dict[str, Any]:
@@ -237,6 +238,8 @@ class Gateway:
             if "identity" in changes or "core" in changes:
                 core.push_prefs()
             self.emit({"ev": "config", "config": core.config.public()})
+        elif op == "modules":
+            return core.module_state()
         elif op == "menus.reload":
             self.emit({"ev": "commands", "commands": self.commands()})
         elif op == "answer":

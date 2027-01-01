@@ -15,7 +15,7 @@ Die erste Zeile muss innerhalb von 15 Sekunden kommen, alles andere beendet die 
 Antwort `auth.ok` mit `token` und `expires` (Unix-Zeit), danach sofort `state`. Oder `auth.failed` mit `text`.
 Mit `remember` gilt das Token 30 Tage, sonst höchstens 12 Stunden und nur bis zum Neustart des Containers.
 
-`state` enthält `buffers` (alle gespeicherten Fenster mit `unread` und `highlights`), `open` (gerade offene),
+`state` enthält `gateway` (Version), `buffers` (alle gespeicherten Fenster mit `unread` und `highlights`), `open` (gerade offene),
 `servers`, `config`, `commands` (Menüs aus YAML und `errors`), `menus` (von Skripten), `asks` (offene Rückfragen) und `dccs`.
 
 ## Befehle
@@ -34,6 +34,7 @@ Mit `id` kommt `{"ev":"reply","re":id,"ok":true,...}` zurück, bei Fehlern `ok:f
 | `connect`, `disconnect` | `network` | Netz verbinden oder trennen |
 | `config.set` | `identity`, `networks`, `core`, `ui` | Ersetzt die genannten Abschnitte. Fehlt `password`, bleibt das alte; umbenennen mit `old_name` |
 | `menus.reload` | | Liest die Menüs aus YAML neu, alle Geräte bekommen `commands` |
+| `modules` | | Geladene `modules`, ladbare `files` und `fish` (Ziele mit Modus, nie der Schlüssel) |
 | `answer` | `ask`, `value`, `cancel` | Rückfrage beantworten (ja/nein: `"1"` oder `"0"`) |
 | `dcc.accept`, `dcc.abort` | `dcc` | |
 | `rawlog` | `on` | Rohdaten mitlesen |
@@ -44,7 +45,7 @@ Mit `id` kommt `{"ev":"reply","re":id,"ok":true,...}` zurück, bei Fehlern `ok:f
 ## Ereignisse
 
 `line` (`buffer`, `id`, `ts`, `level`, `text`), `buffer.open`, `buffer.close`, `buffer.delete`, `read`, `topic`, `modes`,
-`parted`, `user.add`, `user.update`, `user.del`, `user.clear`, `server`, `nick`, `server.close`, `lag`, `typing`, `clear`,
+`parted`, `user.add`, `user.update`, `user.del`, `user.clear`, `server`, `nick`, `server.close`, `lag` (`srv`, `ms`), `modules` (Liste neu holen), `typing`, `clear`,
 `beep`, `flash`, `focus`, `input` (Skript ändert die Textzeile), `menu`, `menu.del`, `ask`, `ask.done`, `dcc`, `dcc.del`,
 `chanlist.start`, `chanlist.item`, `chanlist.end`, `search` (aus `/lastlog`), `message`, `open_url`, `open_networks`,
 `rawlog`, `config`, `core` (`running`), `logout`.

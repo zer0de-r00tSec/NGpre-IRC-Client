@@ -16,6 +16,10 @@ Nach fünf falschen Passwörtern ist die Anmeldung eine Minute gesperrt, danach 
 **Der BNC wird abgelehnt**
 Hat er ein selbst erstelltes Zertifikat, erlaube es bei diesem Netz in der App.
 
+**FiSH-Nachrichten kommen als Zeichensalat an**
+Bis 0.2.0 konnte ein Schlüsseltausch einen falschen Schlüssel unter dem eigenen Nick ablegen. Lösche ihn mit
+`/delkey <eigener Nick>` und tausche neu. Das gilt auch für ein normales ZoiteChat auf der anderen Seite.
+
 **Etwas anderes**
 [Issue anlegen](https://github.com/zer0de-r00tSec/NGpre-IRC-Client/issues) und das Log anhängen. Entferne vorher die Zeile
 mit dem Passwort.
