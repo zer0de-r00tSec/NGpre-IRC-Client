@@ -12,6 +12,7 @@ from typing import Any
 from .config import ConfigError
 from .core import Core
 from .crypto import check_password, hash_password
+from .menus import load_menus
 from .store import Store, token_hash
 
 log = logging.getLogger("ngpre.server")
@@ -164,7 +165,10 @@ class Gateway:
 
     def state(self) -> dict[str, Any]:
         return {"ev": "state", "buffers": self.store.buffers(), "config": self.core.config.public(),
-                **self.core.snapshot()}
+                "commands": self.commands(), **self.core.snapshot()}
+
+    def commands(self) -> dict[str, Any]:
+        return load_menus(self.core.config.path.parent / "menus")
 
     async def _serve(self, client: Client, reader: asyncio.StreamReader) -> None:
         while line := await reader.readline():
@@ -233,6 +237,8 @@ class Gateway:
             if "identity" in changes or "core" in changes:
                 core.push_prefs()
             self.emit({"ev": "config", "config": core.config.public()})
+        elif op == "menus.reload":
+            self.emit({"ev": "commands", "commands": self.commands()})
         elif op == "answer":
             core.asks.pop(int(msg["ask"]), None)
             core.send({"op": "answer", "id": int(msg["ask"]), "cancel": msg.get("cancel") is True,

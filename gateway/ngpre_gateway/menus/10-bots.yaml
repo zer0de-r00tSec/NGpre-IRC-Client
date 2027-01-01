@@ -1,0 +1,34 @@
+# Befehle der NGpre-Bots. Zum Ändern nach config/menus/10-bots.yaml kopieren, diese Datei gilt dann statt der hier.
+# Aufbau: README, Abschnitt "Eigene Menüs"
+menu: Bots
+where: [bar, text]
+items:
+  - label: Suche (Patrick-Star)
+    nicks: [Patrick-Star]
+    channel: "#NGPre.Talk"
+    items:
+      - {label: Release anzeigen, cmd: "!pre <release>", help: Details zu einem Pre}
+      - {label: Releases suchen, cmd: "!dupe <suchwort>", help: Die letzten 20 Treffer}
+      - {label: Suchen mit Antwort per Query, cmd: "!qdupe <suchwort>", help: "Ausschnitt mit von-bis am Ende, zum Beispiel 26-50"}
+      - {label: NFO-Link, cmd: "!nfo <release>"}
+      - {label: Gruppen-Statistik, cmd: "!group <gruppe>"}
+      - "-"
+      - {label: P2P-Release anzeigen, cmd: "!trace <release>"}
+      - {label: P2P-Releases suchen, cmd: "!tracedupe <suchwort>", help: Die letzten 20 Treffer}
+      - "-"
+      - {label: Film bei IMDb, cmd: "!imdb <titel>"}
+      - {label: Serie, cmd: "!serie <titel>", help: "Jahr und Sprache dürfen dahinter stehen"}
+      - {label: Serie ausführlich per Query, cmd: "!qserie <titel>", help: "Jahr und Sprache dürfen dahinter stehen"}
+      - "-"
+      - {label: Neuigkeiten, cmd: "!news"}
+      - {label: Stand der Datenbank, cmd: "!db"}
+      - {label: Spenden, cmd: "!donate"}
+      - {label: Hilfe, cmd: "!help"}
+  - label: News-Feeds (N3wsB0t)
+    nicks: [N3wsB0t]
+    items:
+      - {label: Alle Feeds, cmd: "/msg N3wsB0t !list"}
+      - {label: Neueste Meldungen, cmd: "/msg N3wsB0t !last"}
+      - {label: Neueste aus einem Feed, cmd: "/msg N3wsB0t !lastfeed <feed-nummer>", help: Nummern zeigt "Alle Feeds"}
+      - {label: Statistik, cmd: "/msg N3wsB0t !stats"}
+      - {label: Hilfe, cmd: "/msg N3wsB0t !help"}

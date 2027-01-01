@@ -130,6 +130,38 @@ try {
     await page.fill('#input', '');
   });
 
+  await step('Bot-Menüs aus YAML, eigene Datei ohne Neustart', async () => {
+    await page.click('.tab.server');
+    await page.click('#menubar >> text=Bots');
+    await page.hover('.popup >> text=Suche (Patrick-Star)');
+    await shot(page, '5-bots');
+    await page.click('.popup >> text=Release anzeigen >> nth=0');
+    assert.equal(await page.inputValue('#input'), '!pre <release>');
+    assert.match(await page.textContent('.tab.active'), /#NGPre.Talk/);
+    peer.write('NICK N3wsB0t\r\n');
+    await page.click('.user:has-text("N3wsB0t")', { button: 'right' });
+    await page.hover('.popup >> text=Befehle des Bots');
+    await page.click('.popup >> text=Alle Feeds');
+    assert.equal(await page.inputValue('#input'), '/msg N3wsB0t !list');
+    fs.mkdirSync(`${dir}/config/menus`);
+    fs.writeFileSync(`${dir}/config/menus/50-meins.yaml`, 'menu: Meins\nwhere: [bar, nick]\nitems: [{label: Gruß, cmd: "hallo %s in %c"}]\n');
+    await page.click('#menubar >> text=Ansicht');
+    await page.click('.popup >> text=Menüs neu laden');
+    await page.click('#menubar >> text=Meins');
+    await page.click('.popup >> text=Gruß');
+    assert.equal(await page.inputValue('#input'), 'hallo <nick> in #NGPre.Talk');
+    await page.click('.user:has-text("N3wsB0t")', { button: 'right' });
+    await page.hover('.popup >> text=Meins');
+    await page.click('.popup >> text=Gruß');
+    assert.equal(await page.inputValue('#input'), 'hallo N3wsB0t in #NGPre.Talk');
+    await page.fill('#input', '!traced');
+    await page.press('#input', 'Tab');
+    assert.match(await page.inputValue('#input'), /^!tracedupe/);
+    await page.fill('#input', '');
+    peer.write('NICK peer\r\n');
+    await page.waitForSelector('.user:has-text("peer")');
+  });
+
   await step('Verlauf lädt beim Hochscrollen nach und bleibt an der Stelle', async () => {
     const many = Array.from({ length: 450 }, (_, i) => `/echo zeile ${String(i).padStart(3, '0')}`);
     for (let i = 0; i < many.length; i += 150) await page.evaluate((t) => window.ngpre.call('request', { op: 'input', args: { buffer: Number(localStorage.active), text: t } }), many.slice(i, i + 150).join('\n'));

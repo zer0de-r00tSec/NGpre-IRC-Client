@@ -1,6 +1,6 @@
 // Menüs der normalen Version. Ein Klick auf einen Befehl schreibt ihn in die Textzeile.
 // <...> ist ein Platzhalter und wird dort gleich markiert.
-// Die Befehle nach Bots folgen in Schritt 3 aus YAML-Dateien.
+// Die Befehle nach Bots und eigene Menüs kommen aus YAML-Dateien im Docker.
 
 const c = (label, cmd) => ({ label, hint: cmd.split(' ')[0], cmd });
 
@@ -40,3 +40,25 @@ export const COMMANDS = {
 export const SLASH = [...new Set(Object.values(COMMANDS).flat().map((x) => x.cmd.split(' ')[0]).concat(
   ['/ctcp', '/discon', '/server', '/newserver', '/say', '/quote', '/clear', '/set', '/lastlog', '/names', '/who', '/allserv',
     '/allchan', '/help', '/close', '/dcc', '/exec', '/quit', '/reconnect', '/wallops', '/echo']))].sort();
+
+// ---------- Menüs aus YAML ----------
+/** Setzt %s (Nick) und %c (Channel) ein; ohne Wert bleibt ein Platzhalter zum Ausfüllen. */
+export const fill = (cmd, { nick = '', channel = '' } = {}) => cmd.replace(/%[sc]/g,
+  (p) => (p === '%s' ? nick || '<nick>' : channel || '<#channel>'));
+
+/** Macht aus den YAML-Einträgen Menüeinträge. put(text, channel) schreibt in die Textzeile. */
+export const entries = (items, put, ctx, channel = '') => items.map((x) => {
+  if (x === '-') return '-';
+  const at = x.channel || channel;
+  return x.items ? { label: x.label, help: x.help, items: entries(x.items, put, ctx, at) }
+    : { label: x.label, help: x.help, hint: x.cmd.split(' ').find((w) => w.startsWith('!')) || x.cmd.split(' ')[0], run: () => put(fill(x.cmd, ctx), at) };
+});
+
+const walk = (items) => items.flatMap((x) => (x === '-' ? [] : [x, ...walk(x.items || [])]));
+const plain = (nick) => nick.toLowerCase().replace(/_+$/, '');
+/** Die Befehle eines Bots, wenn der Nick einer ist. */
+export const botItems = (menus, nick) => menus.flatMap((m) => walk(m.items))
+  .filter((x) => x.nicks?.some((n) => plain(n) === plain(nick))).flatMap((x) => x.items);
+/** Befehle für die Tab-Taste. */
+export const words = (menus) => [...new Set(menus.flatMap((m) => walk(m.items)).filter((x) => x.cmd)
+  .map((x) => x.cmd.split(' ')[0]).filter((w) => /^[!/]./.test(w)))];

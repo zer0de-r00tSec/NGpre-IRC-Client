@@ -1,7 +1,7 @@
 import { $, closeMenus, dialog, el, menuOpen, openMenu } from './dom.js';
 import * as D from './dialogs.js';
 import { complete, links, parse, sortUsers, strip, time } from './format.js';
-import { COMMANDS, SLASH } from './menus.js';
+import { botItems, entries, COMMANDS, SLASH, words } from './menus.js';
 
 const api = window.ngpre;
 const { req } = D;
@@ -9,7 +9,7 @@ const PAGE = 200;
 const KEEP = 1200;            // so viele Zeilen bleiben höchstens im Fenster
 
 const S = {
-  buffers: new Map(), servers: new Map(), users: new Map(), menus: new Map(), dccs: new Map(), asks: [],
+  buffers: new Map(), servers: new Map(), users: new Map(), menus: new Map(), commands: [], dccs: new Map(), asks: [],
   config: null, active: 0, ui: { ...D.UI }, running: false, version: '',
 };
 const fail = (e) => note(e.message);
@@ -73,6 +73,7 @@ function applyState(st) {
   S.version = st.version;
   for (const o of st.open) openBuffer(o);
   applyConfig(st.config);
+  applyCommands(st.commands || { menus: [], errors: [] });     // fehlt bei älterem Docker
   $('#login').hidden = true;
   $('#main').hidden = false;
   banner();
@@ -164,6 +165,7 @@ const events = {
   clear: (e) => { if (e.buffer === S.active) $('#log').replaceChildren(); },
   input: (e) => { if (e.buffer === S.active) { input.value = e.text; grow(); } },
   focus: (e) => select(e.buffer),
+  commands: (e) => applyCommands(e.commands),
   menu: (e) => S.menus.set(`${e.path}\n${e.label}`, e),
   'menu.del': (e) => S.menus.delete(`${e.path}\n${e.label}`),
   message: (e) => note(strip(e.text)),
@@ -456,7 +458,8 @@ log.addEventListener('contextmenu', (e) => {
     ...(url ? [{ label: 'Adresse öffnen', run: () => api.call('link', { url }) }, { label: 'Adresse kopieren', run: () => api.call('copy', { text: url }) }] : []),
     { label: 'Danach suchen', off: !picked, run: () => openSearch(picked) },
     ...(known ? ['-', { label: who, items: nickMenu(who) }] : []),
-    '-', { label: 'Channel', items: cmds('channel') }, { label: 'FiSH', items: cmds('fish') },
+    '-', ...yaml('text').map((m) => ({ label: m.menu, items: put(m.items) })),
+    { label: 'Channel', items: cmds('channel') }, { label: 'FiSH', items: cmds('fish') },
   ], e.clientX, e.clientY);
 });
 
@@ -576,13 +579,30 @@ function insert(text) {
 const cmds = (group, nick = '') => COMMANDS[group].map(({ label, hint, cmd }) => ({
   label, hint, run: () => insert(cmd.replaceAll('%s', nick)),
 }));
+// Menüs aus YAML
+const yaml = (place) => S.commands.filter((m) => m.where.includes(place));
+const put = (items, nick = '') => entries(items, (text, channel) => {
+  // Bot-Befehle gehören in einen Channel: vom Server-Fenster aus dorthin wechseln
+  const to = active()?.kind === 'server' && channel
+    && [...S.buffers.values()].find((b) => b.open && b.joined && b.name.toLowerCase() === channel.toLowerCase());
+  if (to) select(to.id);
+  insert(text);
+}, { nick, channel: active()?.kind === 'channel' ? active().name : '' });
+function applyCommands({ menus, errors }) {
+  S.commands = menus;
+  drawMenubar();
+  if (errors.length) fail(new Error(`Menü übersprungen. ${errors.join(' | ')}`));
+}
 const scriptMenu = (test, nick = '') => [...S.menus.values()].filter((m) => m.cmd && test(m)).map((m) => ({
   label: m.label.replaceAll('_', ''), check: m.state, off: !m.enable, run: () => insert(`/${m.cmd.replaceAll('%s', nick)}`),
 }));
 const isNickMenu = (m) => m.path.startsWith('$NICK');
 function nickMenu(nick) {
   const scripts = scriptMenu(isNickMenu, nick);
-  return [...cmds('nick', nick), '-', { label: 'Channel-Rechte', items: cmds('op', nick) },
+  const bot = botItems(S.commands, nick);
+  return [...(bot.length ? [{ label: 'Befehle des Bots', items: put(bot, nick) }, '-'] : []),
+    ...cmds('nick', nick), '-', { label: 'Channel-Rechte', items: cmds('op', nick) },
+    ...yaml('nick').map((m) => ({ label: m.menu, items: put(m.items, nick) })),
     ...(scripts.length ? [{ label: 'Skripte', items: scripts }] : [])];
 }
 function tabMenu(b) {
@@ -618,6 +638,7 @@ const MENUBAR = [
   ['Ansicht', () => [
     { label: 'Nickliste', check: S.ui.users, run: () => toggle('users') },
     { label: 'Uhrzeit', check: S.ui.times, run: () => toggle('times') },
+    { label: 'Menüs neu laden', run: () => ask('menus.reload') },
     '-', { label: 'Im Verlauf suchen', hint: 'Strg+F', run: () => openSearch() },
     { label: 'Alte Verläufe', run: () => D.archive(S.buffers, select) }, { label: 'DCC', run: () => D.dccs(S.dccs) }]],
   ['Server', () => [
@@ -635,14 +656,22 @@ const MENUBAR = [
     { title: `ZoiteChat-Kern ${S.version || '-'}` }]],
 ];
 const confirm = (head, text) => dialog({ title: head, body: el('p', {}, text), okText: 'Ja' });
-$('#menubar').append(...MENUBAR.map(([label, items]) => {
-  const show = (e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu(items(), r.left, r.bottom, { by: e.currentTarget }); };
-  return el('button', {
-    type: 'button', role: 'menuitem', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
-    onclick: (e) => { if (e.currentTarget.getAttribute('aria-expanded') === 'true') closeMenus(); else show(e); },
-    onmouseenter: (e) => { if (menuOpen() && $('#menubar [aria-expanded=true]')) show(e); },
-  }, label);
-}));
+function drawMenubar() {
+  closeMenus();
+  const extra = new Map();
+  for (const m of yaml('bar')) extra.set(m.menu, [...(extra.get(m.menu) || []), ...m.items]);
+  const own = [...extra.keys()].filter((name) => !MENUBAR.some(([label]) => label === name));
+  const all = MENUBAR.map(([label, items]) => [label, extra.has(label) ? () => [...items(), '-', ...put(extra.get(label))] : items]);
+  all.splice(-2, 0, ...own.map((name) => [name, () => put(extra.get(name))]));   // vor Module und Hilfe
+  $('#menubar').replaceChildren(...all.map(([label, items]) => {
+    const show = (e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu(items(), r.left, r.bottom, { by: e.currentTarget }); };
+    return el('button', {
+      type: 'button', role: 'menuitem', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
+      onclick: (e) => { if (e.currentTarget.getAttribute('aria-expanded') === 'true') closeMenus(); else show(e); },
+      onmouseenter: (e) => { if (menuOpen() && $('#menubar [aria-expanded=true]')) show(e); },
+    }, label);
+  }));
+}
 
 // ---------- Textzeile ----------
 const input = $('#input');
@@ -688,7 +717,7 @@ input.addEventListener('keydown', (e) => {
       const found = complete(word, {
         nicks: sortUsers(S.users.get(S.active)?.values() || []).map((u) => u.nick).concat(b?.kind === 'query' ? [b.name] : []),
         channels: [...S.buffers.values()].filter((x) => x.kind === 'channel' && x.open).map((x) => x.name),
-        commands: SLASH, first: word.length === upto.length,
+        commands: [...SLASH, ...words(S.commands)], first: word.length === upto.length,
       });
       if (!found.length) return;
       tabs = { found, at: -1, from: upto.length - word.length, rest: input.value.slice(input.selectionStart) };

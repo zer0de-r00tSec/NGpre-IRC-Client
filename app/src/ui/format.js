@@ -97,7 +97,7 @@ export function sortUsers(users, prefixes = '@%+') {
 export function complete(word, { nicks, channels, commands, first }) {
   const low = word.toLowerCase();
   if (!low) return [];
-  if (first && low.startsWith('/')) return commands.filter((c) => c.startsWith(low)).map((c) => `${c} `);
+  if (first && /^[/!]/.test(low)) return commands.filter((c) => c.startsWith(low)).map((c) => `${c} `);
   if (/^[#&+!]/.test(low)) return channels.filter((c) => c.toLowerCase().startsWith(low)).map((c) => `${c} `);
   return nicks.filter((n) => n.toLowerCase().startsWith(low)).map((n) => (first ? `${n}: ` : `${n} `));
 }

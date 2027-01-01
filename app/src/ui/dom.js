@@ -17,7 +17,7 @@ export function el(spec, props = {}, ...kids) {
 }
 
 // ---------- Menüs ----------
-// Eintrag: {label, hint?, run?, items?, off?, check?} | '-' | {title}
+// Eintrag: {label, hint?, help?, run?, items?, off?, check?} | '-' | {title}
 const stack = [];
 let opener = null;
 
@@ -35,7 +35,7 @@ export function openMenu(items, x, y, { level = 0, by = null, flip = null } = {}
     if (item === '-') { box.append(el('hr')); continue; }
     if (item.title) { box.append(el('div.title', {}, item.title)); continue; }
     const sub = item.items;
-    const button = el('button', { type: 'button', role: 'menuitem', disabled: Boolean(item.off || (sub && !sub.length)) },
+    const button = el('button', { type: 'button', role: 'menuitem', disabled: Boolean(item.off || (sub && !sub.length)), title: item.help || '' },
       el('span', {}, `${item.check ? '✓ ' : ''}${item.label}`), el('small', {}, sub ? '›' : item.hint || ''));
     const show = () => {
       const r = button.getBoundingClientRect();

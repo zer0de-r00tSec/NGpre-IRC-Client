@@ -3,7 +3,7 @@
 Ein IRC-Client auf Basis von [ZoiteChat](https://github.com/ZoiteChat/zoitechat) (HexChat-Nachfolger), der dauerhaft
 in Docker läuft. Verbindung, Verlauf, FiSH und Skripte bleiben online, auch wenn die App geschlossen ist.
 
-**Stand:** Docker-Kern und Desktop-App laufen. Die nach Bots sortierten Befehlsmenüs folgen.
+**Stand:** Docker-Kern, Desktop-App und die nach Bots sortierten Befehlsmenüs laufen.
 
 ```
 Desktop-App  --TLS 1.3-->  Docker (Gateway + ZoiteChat-Kern)  --TLS-->  BNC / IRC-Server
@@ -71,10 +71,32 @@ Ein Klick auf einen Menübefehl schreibt ihn in die Textzeile, gesendet wird ers
 |---|---|
 | `config/gateway.yaml` | Port, Zertifikat, Anmeldung, Aufbewahrung des Verlaufs ([Beispiel](config/gateway.example.yaml)) |
 | `config/client.yaml` | Nick, Netze, ZoiteChat-Einstellungen; schreibt auch die App ([Beispiel](config/client.example.yaml)) |
+| `config/menus/*.yaml` | Eigene Menüs, siehe unten |
 | `data/addons/` | Eigene Module: `.py` und `.lua` werden beim Start geladen, sonst `/load datei.py` |
 | `keys/master.key` | Schlüssel für Verlauf, FiSH-Keys und Passwörter. **Getrennt sichern.** Ohne ihn sind die Daten verloren |
 
 Vorhandene HexChat-Skripte mit `import hexchat` laufen ohne Änderung weiter.
+
+## Eigene Menüs
+
+Jede Datei in `config/menus/` ergänzt die Menüs der App. Heißt sie wie eine
+[mitgelieferte](gateway/ngpre_gateway/menus), ersetzt sie diese; eine leere Datei schaltet sie ab. Nach dem Ändern in der
+App **Ansicht > Menüs neu laden** wählen, ein Neustart ist nicht nötig.
+
+```yaml
+menu: Bots                  # neues Menü, oder ein vorhandenes ergänzen
+where: [bar, text, nick]    # Menüleiste, Rechtsklick im Text, Rechtsklick auf einen Nick
+items:
+  - label: MeinBot
+    nicks: [MeinBot]        # Rechtsklick auf diesen Nick zeigt die Befehle direkt
+    channel: "#MeinChannel" # dorthin wechseln, wenn gerade das Server-Fenster offen ist
+    items:
+      - {label: Suchen, cmd: "!suche <text>", help: Erklärung beim Darüberfahren}
+      - "-"                 # Trennlinie
+      - {label: Begrüßen, cmd: "hallo %s in %c"}   # %s = Nick, %c = Channel
+```
+
+`<...>` ist ein Platzhalter und wird in der Textzeile gleich markiert.
 
 ## Sicherheit
 
@@ -99,7 +121,7 @@ Passwort vergessen: `docker compose exec ngpre-irc python3 -m ngpre_gateway pass
 docker build -t ngpre-irc-client .
 pip install pytest pyyaml cryptography            # dazu ngircd aus der Paketverwaltung
 NGPRE_IMAGE=ngpre-irc-client pytest tests/test_image.py
-NGPRE_CORE=/pfad/zu/ngpre-core pytest tests/test_e2e.py
+NGPRE_CORE=/pfad/zu/ngpre-core pytest tests/test_menus.py tests/test_e2e.py
 cd app && npm test && npm run test:e2e           # bedient die echte App, braucht NGPRE_CORE und xvfb
 ```
 
