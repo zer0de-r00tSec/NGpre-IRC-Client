@@ -137,7 +137,7 @@ try {
     await shot(page, '5-bots');
     await page.click('.popup >> text=Release anzeigen >> nth=0');
     assert.equal(await page.inputValue('#input'), '!pre <release>');
-    assert.match(await page.textContent('.tab.active'), /#NGPre.Talk/);
+    await page.waitForSelector('.tab.active:has-text("#NGPre.Talk")');
     peer.write('NICK N3wsB0t\r\n');
     await page.click('.user:has-text("N3wsB0t")', { button: 'right' });
     await page.hover('.popup >> text=Befehle des Bots');
