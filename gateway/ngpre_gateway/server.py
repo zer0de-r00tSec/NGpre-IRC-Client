@@ -13,7 +13,7 @@ from . import __version__
 from .config import ConfigError
 from .core import Core
 from .crypto import check_password, hash_password
-from .menus import load_menus
+from .menus import add_menus, load_menus
 from .sysinfo import sysinfo
 from .store import Store, token_hash
 
@@ -248,6 +248,17 @@ class Gateway:
                 return {"exists": True, "text": str(exc)}
             except (ValueError, OSError) as exc:
                 raise Refused(str(exc))
+        elif op == "pack.add":
+            menus, addons = msg.get("menus") or {}, msg.get("addons") or {}
+            if not isinstance(menus, dict) or not isinstance(addons, dict):
+                raise Refused("Das Paket ist beschädigt.")
+            try:
+                add_menus(core.config.path.parent / "menus", menus)
+                for name, text in addons.items():
+                    core.add_script(name, text, True)
+            except (ValueError, OSError) as exc:
+                raise Refused(str(exc))
+            self.emit({"ev": "commands", "commands": self.commands()})
         elif op == "sysinfo":
             return {"info": await sysinfo(core.addons)}
         elif op == "menus.reload":

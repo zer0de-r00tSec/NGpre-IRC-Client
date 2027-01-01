@@ -232,6 +232,7 @@ send_server (server *serv)
 	put_bool (b, "tls", serv->use_ssl);
 	put_str (b, "nick_prefixes", serv->nick_prefixes);
 	put_str (b, "chantypes", serv->chantypes);
+	put_str (b, "chanmodes", serv->chanmodes);
 	out_send (b);
 }
 

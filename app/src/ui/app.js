@@ -111,7 +111,7 @@ function applyConfig(config) {
   $('#log').classList.toggle('notimes', !S.ui.times);
   drawUsers();
   drawHead();
-  player(S.ui.player, { post: () => local('/np'), fail });
+  player(S.ui.player, { post: () => local('/np'), fail, setup: () => D.settings(S.config, spans, sysinfoSettings) });
 }
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (S.config) applyConfig(S.config); });
 
@@ -527,25 +527,45 @@ function drawHead() {
   drawLag();
 }
 
-const MODES = { t: 'Topic nur durch Ops', n: 'Keine Nachrichten von außen', s: 'Geheim', i: 'Nur mit Einladung', p: 'Privat', m: 'Moderiert', k: 'Schlüssel', l: 'Nutzerzahl begrenzt' };
+const MODES = {
+  n: 'Keine Nachrichten von außen', t: 'Topic nur durch Ops', m: 'Moderiert', s: 'Geheim', p: 'Privat', i: 'Nur mit Einladung', k: 'Schlüssel', l: 'Nutzerzahl begrenzt',
+  c: 'Keine Farben', C: 'Keine CTCPs', D: 'Joins erst zeigen, wenn jemand schreibt', d: 'Es gibt noch verborgene Joins', f: 'Flutschutz', F: 'Flutschutz-Profil', G: 'Schimpfwörter filtern', H: 'Verlauf für neue Nutzer',
+  K: 'Kein /knock', L: 'Umleitung, wenn voll', M: 'Schreiben nur mit Registrierung oder Voice', N: 'Keine Nickwechsel', O: 'Nur IRC-Operatoren', P: 'Dauerhaft', Q: 'Keine Kicks', r: 'Registriert', R: 'Betreten nur mit Registrierung',
+  S: 'Farben entfernen', T: 'Keine Notices', V: 'Keine Einladungen', z: 'Nur mit TLS', Z: 'Alle nutzen TLS',
+};
+const FIXED = 'drZ';                 // setzt nur der Server
+/** Alle Modi, die der Server kennt, als [Buchstabe, Art]; Art B braucht immer einen Wert, C nur beim Setzen. */
+function knownModes(srv, on) {
+  const [, b = 'k', c = 'l', d = 'imnpst'] = (srv?.chanmodes || '').split(',').length > 3 ? srv.chanmodes.split(',') : [];
+  const all = new Map([[b, 'B'], [c, 'C'], [d, 'D']].flatMap(([set, kind]) => [...set].map((m) => [m, kind])));
+  for (const m of on) if (!all.has(m)) all.set(m, 'D');
+  const order = Object.keys(MODES);
+  const rank = (m) => (order.includes(m) ? order.indexOf(m) : 99);
+  return [...all].sort(([x], [y]) => rank(x) - rank(y));
+}
 function drawModes(b, srv) {
   const bar = $('#modes');
   bar.hidden = !S.ui.modes || b.kind !== 'channel' || !b.joined;
   if (bar.hidden) return;
   const on = new Set((b.modes || '').split(' ')[0].replace('+', ''));
-  const mine = S.users.get(b.id)?.get(srv?.nick)?.prefix || '';
-  const op = /[~&@%!.]/.test(mine);
-  const rest = [...on].filter((m) => !MODES[m]).join('');
-  bar.replaceChildren(...Object.entries(MODES).map(([m, label]) => el(`button${on.has(m) ? '.on' : ''}`, {
-    type: 'button', disabled: !op, title: `+${m}: ${label}${op ? '' : ' (ändern nur als Op)'}`, 'aria-pressed': String(on.has(m)),
-    onclick: () => setMode(b, m, !on.has(m)),
-  }, m.toUpperCase())), rest && el('span.hint', { title: 'Weitere Modi' }, `+${rest}`));
+  const op = /[~&@%!.]/.test(S.users.get(b.id)?.get(srv?.nick)?.prefix || '');
+  const all = knownModes(srv, on);
+  const key = JSON.stringify([b.id, op, [...on], all]);
+  if (bar.key === key) return;
+  bar.key = key;
+  bar.replaceChildren(el('span.hint', {}, 'Modi'), ...all.map(([m, kind]) => {
+    const fixed = FIXED.includes(m);
+    return el(`button${on.has(m) ? '.on' : ''}`, {
+      type: 'button', disabled: !op || fixed, title: `+${m}: ${MODES[m] || 'Eigener Modus des Servers'}${fixed ? ' (setzt der Server)' : op ? '' : ' (ändern nur als Op)'}`, 'aria-pressed': String(on.has(m)),
+      onclick: () => setMode(b, m, !on.has(m), kind),
+    }, m);
+  }));
 }
-async function setMode(b, m, on) {
+async function setMode(b, m, on, kind) {
   let value = '';
-  if (m === 'k' || (m === 'l' && on)) {
+  if (kind === 'B' || (kind === 'C' && on)) {
     const field = el('input', { type: m === 'l' ? 'number' : 'text', min: 1, required: true });
-    if (!await dialog({ title: `${MODES[m]} ${b.name}`, body: D.field(m === 'l' ? 'Höchstens so viele Nutzer' : on ? 'Neuer Schlüssel' : 'Jetziger Schlüssel', field), okText: on ? 'Setzen' : 'Entfernen' })) return;
+    if (!await dialog({ title: `+${m} ${MODES[m] || ''} in ${b.name}`, body: D.field(m === 'l' ? 'Höchstens so viele Nutzer' : m === 'k' ? (on ? 'Neuer Schlüssel' : 'Jetziger Schlüssel') : 'Wert', field), okText: on ? 'Setzen' : 'Entfernen' })) return;
     value = ` ${field.value.trim()}`;
   }
   ask('input', { buffer: b.id, text: `/mode ${b.name} ${on ? '+' : '-'}${m}${value}` });
@@ -644,10 +664,10 @@ const SPOTIFY = [['Was läuft gerade (sendet an den Channel)', '/np'], ['Weiter'
 /** Spotify läuft auf diesem Rechner und nicht im Docker, darum führt die App diese Befehle selbst aus. */
 function spotify(what) {
   const buffer = S.active;
-  const run = what === 'np' ? api.call('spotify', { what: 'now' }).then((now) => {
-    if (!now.title) throw new Error('Spotify spielt gerade nichts.');
+  const run = what === 'np' ? api.call('spotify', { what: 'now', source: localStorage.player || '' }).then((now) => {
+    if (!now.title) throw new Error(now.text || 'Spotify spielt gerade nichts.');
     return req('input', { buffer, ...announce(S.ui.np, now) });
-  }) : api.call('spotify', { what });
+  }) : api.call('spotify', { what, source: localStorage.player || '' });
   run.catch(fail);
 }
 const loadInfo = (from) => (from === 'docker' ? req('sysinfo').then((r) => r.info) : api.call('sysinfo'));
@@ -656,7 +676,25 @@ async function sendInfo(list, open) {
   if (open && !['channel', 'query'].includes(b?.kind)) throw new Error('Dafür muss ein Channel oder eine Unterhaltung offen sein.');
   for (const text of list) await req('input', open ? { buffer: b.id, text, plain: true } : { buffer: b.id, text: `/echo ${text}` });
 }
-const showSysinfo = () => D.sysinfo(S.config, { spans, load: loadInfo, send: sendInfo, version: () => S.appVersion });
+const sysinfoSettings = () => D.sysinfo(S.config, { spans, load: loadInfo, version: () => S.appVersion });
+/** Menüs und Module aus einem Paket in den Docker legen. */
+async function install() {
+  try {
+    const pack = await api.call('pack.pick');
+    if (!pack) return;
+    const [menus, addons] = [Object.keys(pack.menus), Object.keys(pack.addons)];
+    const ok = await dialog({
+      title: pack.name, okText: 'Installieren',
+      body: [el('p', {}, `${menus.length} Menüdateien, ${addons.length} Module${addons.length ? `: ${addons.join(', ')}` : ''}`),
+        el('p.hint', {}, 'Dateien mit gleichem Namen werden ersetzt. Module dürfen im Docker alles, installiere nur Pakete, die du kennst.')],
+      ok: () => D.req('pack.add', { menus: pack.menus, addons: pack.addons }),
+    });
+    if (!ok) return;
+    const loaded = new Set((await req('modules')).modules.map((m) => m.file));
+    for (const file of addons) await send(loaded.has(file) ? `/reload ${file}` : `/load ${file}`);
+    note('Erweiterung installiert.');
+  } catch (ex) { fail(ex); }
+}
 function sysinfo(args) {
   const want = args.toLowerCase().split(/\s+/);
   const pref = { ...SYSINFO, ...S.ui.sysinfo };
@@ -697,7 +735,7 @@ function applyCommands({ menus, errors }) {
   if (errors.length) fail(new Error(`Menü übersprungen. ${errors.join(' | ')}`));
 }
 const scriptMenu = (test, nick = '') => [...S.menus.values()].filter((m) => m.cmd && test(m)).map((m) => ({
-  label: m.cmd === 'SYSINFO' ? 'Systeminfo …' : m.label.replaceAll('_', ''), check: m.state, off: !m.enable, run: m.cmd === 'SYSINFO' ? showSysinfo : () => fire(`/${m.cmd.replaceAll('%s', nick)}`),
+  label: m.cmd === 'SYSINFO' ? 'Systeminfo' : m.label.replaceAll('_', ''), check: m.state, off: !m.enable, run: m.cmd === 'SYSINFO' ? () => sysinfo('') : () => fire(`/${m.cmd.replaceAll('%s', nick)}`),
 }));
 const isNickMenu = (m) => m.path.startsWith('$NICK');
 function nickMenu(nick) {
@@ -731,7 +769,8 @@ function toggle(key) { ask('config.set', { ui: { ...S.config.ui, [key]: !S.ui[ke
 const MENUBAR = [
   ['NGpre', () => [
     { label: 'Netze', hint: 'Strg+S', run: showNetworks },
-    { label: 'Einstellungen', run: () => D.settings(S.config, spans) },
+    { label: 'Einstellungen', run: () => D.settings(S.config, spans, sysinfoSettings) },
+    { label: 'Erweiterung installieren …', help: 'Menüs und Module aus einer .ngpre-paket-Datei', run: install },
     '-',
     { label: 'Docker-Passwort ändern', run: D.password },
     { label: 'Abmelden', run: () => api.call('logout', {}) },
@@ -753,7 +792,7 @@ const MENUBAR = [
       return { label: `${n.name} ${on ? 'trennen' : 'verbinden'}`, run: () => ask(on ? 'disconnect' : 'connect', { network: n.name }) };
     }), '-', { label: 'Netze bearbeiten', run: showNetworks }]],
   ['Channel', () => cmds('channel')],
-  ['Nutzer', () => [...cmds('self'), '-', { label: 'Systeminfo …', hint: '/sysinfo', run: showSysinfo }, { label: 'Spotify', items: SPOTIFY.map(([label, cmd]) => ({ label, hint: cmd, run: () => fire(cmd) })) }]],
+  ['Nutzer', () => [...cmds('self'), '-', { label: 'Systeminfo', hint: '/sysinfo', run: () => sysinfo('') }, { label: 'Spotify', items: SPOTIFY.map(([label, cmd]) => ({ label, hint: cmd, run: () => fire(cmd) })) }]],
   ['Module', null],
   ['Hilfe', () => [
     { label: 'Alle Befehle anzeigen', hint: '/help', help: 'Nur du siehst die Ausgabe', run: () => send('/help') },

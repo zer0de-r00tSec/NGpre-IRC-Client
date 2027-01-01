@@ -36,6 +36,7 @@ Mit `id` kommt `{"ev":"reply","re":id,"ok":true,...}` zurück, bei Fehlern `ok:f
 | `menus.reload` | | Liest die Menüs aus YAML neu, alle Geräte bekommen `commands` |
 | `modules` | | Geladene `modules`, ladbare `files`, entladene `builtin` und `fish` (Ziele mit Modus, nie der Schlüssel) |
 | `addon.add` | `name`, `text`, `replace` | Skript in data/addons ablegen; `exists`, wenn es das schon gibt |
+| `pack.add` | `menus`, `addons` (Name zu Inhalt) | Dateien eines Pakets ablegen, gleichnamige ersetzen |
 | `sysinfo` | | `info` über den Server unter dem Docker |
 | `answer` | `ask`, `value`, `cancel` | Rückfrage beantworten (ja/nein: `"1"` oder `"0"`) |
 | `dcc.accept`, `dcc.abort` | `dcc` | |

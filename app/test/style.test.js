@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { coverUrl, metadata } from '../src/spotify.js';
+import { coverUrl, fromJson, metadata } from '../src/spotify.js';
 import { disks } from '../src/sysinfo.js';
 import { announce, NP } from '../src/ui/announce.js';
 import { strip } from '../src/ui/format.js';
@@ -27,7 +27,13 @@ test('Spotify: Ausgabe von gdbus', () => {
   const all = metadata("({'Position': <int64 65000000>, 'PlaybackStatus': <'Playing'>, 'Metadata': <{'mpris:length': <uint64 272000000>, 'mpris:artUrl': <'https://i.scdn.co/image/ab'>, 'xesam:title': <'A'>}>},)");
   assert.deepEqual([all.position, all.length, all.playing, all.art], [65, 272, true, 'https://i.scdn.co/image/ab']);
   assert.equal(coverUrl('https://open.spotify.com/image/ab'), 'https://i.scdn.co/image/ab');
-  for (const bad of ['http://i.scdn.co/x', 'https://scdn.co.example.org/x', 'file:///etc/passwd', '']) assert.equal(coverUrl(bad), '');
+  for (const bad of ['http://i.scdn.co/x', 'https://scdn.co.example.org/x', 'file://nas/x.png', '']) assert.equal(coverUrl(bad), '');
+});
+
+test('Spotify: Ausgabe von busctl', () => {
+  const now = fromJson({ PlaybackStatus: { type: 's', data: 'Playing' }, Position: { type: 'x', data: 65000000 }, Metadata: { type: 'a{sv}', data: {
+    'xesam:title': { type: 's', data: 'A' }, 'xesam:artist': { type: 'as', data: ['B', 'C'] }, 'mpris:length': { type: 't', data: 272000000 } } } });
+  assert.deepEqual([now.title, now.artist, now.album, now.playing, now.length, now.position], ['A', 'B, C', '', true, 272, 65]);
 });
 
 test('Spotify: eigene Ansage', () => {

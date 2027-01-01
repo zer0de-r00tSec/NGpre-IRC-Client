@@ -10,6 +10,7 @@ items:
       - {label: Release anzeigen, cmd: "!pre <release>", help: Details zu einem Pre}
       - {label: Releases suchen, cmd: "!dupe <suchwort>", help: Die letzten 20 Treffer}
       - {label: Suchen mit Antwort per Query, cmd: "!qdupe <suchwort>", help: "Ausschnitt mit von-bis am Ende, zum Beispiel 26-50"}
+      - {label: In einer Section suchen, cmd: "!section <section> <suchwort>"}
       - {label: NFO-Link, cmd: "!nfo <release>"}
       - {label: Gruppen-Statistik, cmd: "!group <gruppe>"}
       - "-"

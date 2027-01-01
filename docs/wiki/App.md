@@ -38,10 +38,11 @@ Größe und Position. Der Stil gilt für das Gerät und lässt sich als `.ngpre-
 Läuft Spotify auf dem Rechner, an dem du sitzt, erscheint oben rechts ein kleiner Player. Beim Darüberfahren zeigt er Cover
 und Album; das Cover lädt die App von Spotify. `/np` schreibt den Titel in den Chat, `/play`, `/pause`, `/skip` und `/prev`
 steuern. Die Ansage baust du dir in den Einstellungen selbst, zum Beispiel `/me hört {titel}[ von {interpret}]`. Unter Windows
-gibt es kein Cover und kein Album.
+gibt es kein Cover und kein Album. Findet die App Spotify nicht, steht der Grund beim Darüberfahren, und in den Einstellungen
+wählst du eine andere Quelle.
 
 ## Systeminfo
 
 `/sysinfo` schreibt Prozessor, Speicher, Grafik und mehr in den Chat, `/sysinfo -e` zeigt es nur dir. Was drinsteht, wie es
-aussieht und ob es um deinen Rechner oder den Docker-Server geht, stellst du unter **Nutzer > Systeminfo** ein. Rechnername,
+aussieht und ob es um deinen Rechner oder den Docker-Server geht, stellst du unter **Einstellungen > Systeminfo** ein. Rechnername,
 Adressen und Seriennummern sind nie dabei.

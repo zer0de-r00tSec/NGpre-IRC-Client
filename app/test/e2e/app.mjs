@@ -173,7 +173,7 @@ try {
     await page.waitForSelector('.msg:has-text("User defined commands")');
     await page.click('#menubar >> text=Hilfe');
     await page.click('.popup >> text=Über');
-    await page.waitForSelector('dialog:has-text("App 0.4.0, Docker 0.4.0")');
+    await page.waitForSelector('dialog:has-text("App 0.4.1, Docker 0.4.1")');
     assert.ok(await page.evaluate(() => document.querySelector('.about img').naturalWidth > 0));
     await page.click('dialog >> text=Schließen');
     await page.click('.user:has-text("peer")', { button: 'right' });
@@ -186,16 +186,17 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForSelector('dialog', { state: 'hidden' });
     peer.write('PRIVMSG zero :\x01VERSION\x01\r\n');
-    await heard(/VERSION NGpre-IRC-Client 0\.4\.0/);
+    await heard(/VERSION NGpre-IRC-Client 0\.4\.1/);
     assert.equal(await page.inputValue('#input'), '');
   });
 
   await step('Channelmodi, Lag und Nickliste', async () => {
     await page.click('.tab:has-text("#NGPre.Talk")');
     await page.waitForSelector('#modes button:not(:disabled)');
-    await page.click('#modes button:text-is("T")');
+    await page.click('#modes button:text-is("t")');
     await heard(/MODE #NGPre.Talk \+t/);
-    await page.waitForSelector('#modes button.on:text-is("T")');
+    await page.waitForSelector('#modes button.on:text-is("t")');
+    assert.equal((await page.$$eval('#modes button', (n) => n.map((x) => x.textContent))).join(''), 'ntmsiklCMNOPQrRTVzqu'.split('').filter((m) => 'kl imMnOPQRstVz'.includes(m)).join(''));
     await page.waitForSelector('#lag:not([hidden])');
     await page.click('#menubar >> text=Ansicht');
     await page.click('.popup >> text=Laganzeige');
@@ -274,6 +275,25 @@ try {
     assert.equal(await v('--font'), '"DejaVu Serif"');
     assert.deepEqual(await page.evaluate(() => { const w = document.querySelector('#main > .wall'); return [w.style.backgroundSize, w.clientWidth === innerWidth, w.clientHeight === innerHeight]; }), ['contain', true, true]);
     await shot(page, '8-bild');
+    // Fenster füllen: ein breites, kurzes Motiv mit viel leerem Rand
+    const art = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 1000; c.height = 800; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 1000, 800); for (let i = 0; i < 20; i += 1) { g.fillStyle = i % 2 ? '#0f0' : '#0a0'; g.fillRect(i * 50, 0, 50, 200); } return c.toDataURL('image/png'); });
+    fs.writeFileSync(`${dir}/bild.png`, Buffer.from(art.split(',')[1], 'base64'));
+    await ui.app.evaluate(({ dialog }, d) => { dialog.showOpenDialog = async () => ({ filePaths: [`${d}/bild.png`] }); }, dir);
+    await open();
+    await page.click('dialog >> text=Anderes Bild');
+    await page.waitForSelector('dialog .hint:has-text("1000 × 800")');
+    await page.selectOption('dialog .cols select', 'cover');
+    await page.click('dialog >> text=Leeren Rand abschneiden');
+    await page.waitForSelector('dialog .hint:has-text("1000 × 200")');
+    await page.click('dialog >> text=Speichern');
+    await page.waitForSelector('dialog', { state: 'hidden' });
+    await shot(page, '15-fuellen');
+    const green = await ui.app.evaluate(async ({ BrowserWindow }) => {
+      const img = await BrowserWindow.getAllWindows()[0].webContents.capturePage();
+      const { width, height } = img.getSize(); const b = img.toBitmap();
+      return [[3, 0.3], [3, 0.97], [0.85, 0.6], [0.995, 0.3], [0.995, 0.97]].map(([x, y]) => { const i = (Math.floor(y * height) * width + (x > 1 ? x : Math.floor(x * width))) * 4; return b[i + 1] > b[i] + 15 && b[i + 1] > b[i + 2] + 15; });
+    });
+    assert.deepEqual(green, [true, true, true, true, true], 'das Bild reicht bis in jede Ecke');
     await open();
     await page.click('dialog >> text=Zurücksetzen');
     await page.click('dialog >> text=Speichern');
@@ -306,6 +326,8 @@ try {
 
   await step('Spotify auf diesem Rechner', async () => {
     if (!process.env.NGPRE_SPOTIFY) {
+      await page.hover('#player.off');
+      await page.waitForSelector('#card >> text=Player einstellen');
       await page.fill('#input', '/np');
       await page.press('#input', 'Enter');
       await page.waitForSelector('#banner:has-text("Spotify läuft auf diesem Rechner nicht")');
@@ -324,8 +346,9 @@ try {
     await page.waitForSelector('#player.paused [title=Weiter]');
     await page.click('#menubar >> text=NGpre');
     await page.click('.popup >> text=Einstellungen');
-    await page.click('dialog >> text=Spotify-Ansage');
-    await page.fill('dialog details[open] input', '♫ {titel} ({dauer})');
+    await page.click('dialog >> text=Spotify: Player');
+    await page.waitForSelector('dialog .hint:has-text("Gefunden (spotify): Anna, Bernd")');
+    await page.fill('dialog details[open] label:has-text("Vorlage") input', '♫ {titel} ({dauer})');
     await page.waitForSelector('dialog .sample:has-text("♫ Sonne (4:32)")');
     await shot(page, '12-ansage');
     await page.click('dialog >> text=Speichern');
@@ -336,16 +359,29 @@ try {
   });
 
   await step('Systeminfo', async () => {
-    await page.click('#menubar >> text=Nutzer');
-    await page.click('.popup >> text=Systeminfo');
+    await page.click('#menubar >> text=NGpre');
+    await page.click('.popup >> text=Einstellungen');
+    await page.click('dialog >> text=Systeminfo …');
     await page.waitForSelector('dialog .sample:has-text("RAM"):has-text("seit")');
     await shot(page, '13-sysinfo');
     await page.selectOption('dialog select >> nth=0', 'docker');
     await page.waitForSelector('dialog .sample:has-text("Docker")');
-    await page.click('dialog >> text=In den Chat schreiben');
+    await page.click('dialog >> text=Speichern');
     await page.waitForSelector('dialog', { state: 'hidden' });
+    await page.click('#menubar >> text=Nutzer');
+    await page.click('.popup >> text=Systeminfo');
     await heard(/RAM.* von /);
     await shot(page, '14-sysinfo-chat');
+  });
+
+  await step('Erweiterung aus einem Paket', async () => {
+    fs.writeFileSync(`${dir}/x.ngpre-paket`, JSON.stringify({ format: 'ngpre-paket', name: 'Probepaket', menus: { '60-p.yaml': 'menu: Paketmenü\nitems: [{label: a, cmd: "/a"}]' }, addons: { 'paket.py': "import hexchat\n__module_name__='Ausdempaket'\n__module_version__='1'\n__module_description__='x'\nprint('paket geladen')\n" } }));
+    await ui.app.evaluate(({ dialog }, d) => { dialog.showOpenDialog = async () => ({ filePaths: [`${d}/x.ngpre-paket`] }); }, dir);
+    await page.click('#menubar >> text=NGpre');
+    await page.click('.popup >> text=Erweiterung installieren');
+    await page.click('dialog >> text="Installieren"');
+    await page.waitForSelector('#menubar >> text=Paketmenü');
+    await page.waitForSelector('.msg:has-text("paket geladen")');
   });
 
   await step('Verlauf lädt beim Hochscrollen nach und bleibt an der Stelle', async () => {

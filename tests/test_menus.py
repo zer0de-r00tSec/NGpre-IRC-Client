@@ -3,7 +3,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "gateway"))
-from ngpre_gateway.menus import load_menus  # noqa: E402
+import pytest
+from ngpre_gateway.menus import add_menus, load_menus  # noqa: E402
 
 
 def write(folder, name, text):
@@ -30,6 +31,16 @@ def test_own_files_replace_add_and_switch_off(tmp_path):
     assert result == {"errors": [], "menus": [{"menu": "Bots", "where": ["bar"], "items": [
         {"label": "A", "nicks": ["a"], "items": [{"label": "eins", "cmd": "!eins"}, {"label": "zwei", "cmd": "!zwei"}]},
         "-", {"label": "B", "cmd": "!b"}]}]}
+
+
+def test_menus_from_the_app_are_checked_first(tmp_path):
+    good = "menu: Gut\nitems: [{label: a, cmd: '/a'}]"
+    for bad in ({"a.yaml": good, "../b.yaml": good}, {"a.yaml": good, "b.yaml": "menu: ["}, {"a.yaml": good, "b.yaml": 1}):
+        with pytest.raises(ValueError):
+            add_menus(tmp_path / "m", bad)
+        assert not (tmp_path / "m").exists()
+    add_menus(tmp_path / "m", {"a.yaml": good})
+    assert load_menus(tmp_path / "m", tmp_path / "leer")["menus"][0]["menu"] == "Gut"
 
 
 def test_bad_files_are_skipped_with_a_reason(tmp_path):

@@ -5,6 +5,8 @@ import { clock } from './announce.js';
 const api = window.ngpre;
 let on = false;
 let now = null;
+let why = null;         // {text, players}, wenn nichts zu zeigen ist
+const source = () => localStorage.player || '';
 let at = 0;             // wann now gelesen wurde
 let timer = null;
 let card = null;
@@ -18,7 +20,7 @@ const keys = () => [button('⏮', 'Voriger Titel', () => act('prev')), button(no
 
 async function act(what) {
   try {
-    await api.call('spotify', { what });
+    await api.call('spotify', { what, source: source() });
     if (what === 'play' || what === 'pause') { now.position = position(); at = Date.now(); now.playing = what === 'play'; draw(); }
   } catch (ex) { hooks.fail(ex); }
   plan(500);
@@ -27,9 +29,10 @@ function plan(ms) { clearTimeout(timer); if (on) timer = setTimeout(poll, ms); }
 async function poll() {
   if (document.hidden) { plan(2000); return; }
   let next = null;
-  try { next = await api.call('spotify', { what: 'now' }); } catch { /* läuft nicht */ }
+  try { next = await api.call('spotify', { what: 'now', source: source() }); } catch { /* läuft nicht */ }
   if (!on) return;
   now = next?.title ? next : null;
+  why = now ? null : { text: next?.found ? 'Spotify ist offen, spielt aber nichts.' : next?.text || 'Spotify läuft auf diesem Rechner nicht.', players: next?.players || [] };
   at = Date.now();
   draw();
   plan(!now || now.slow ? 10000 : 3000);
@@ -37,8 +40,14 @@ async function poll() {
 
 function draw() {
   const box = $('#player');
-  box.hidden = !on || !now;
+  box.hidden = !on || (!now && !why);
   if (box.hidden) { hide(); return; }
+  if (!now) {
+    box.className = 'off';
+    if (box.key !== 'off') { box.key = 'off'; box.replaceChildren(el('div.song', {}, '♫', el('span', {}, 'Spotify'))); }
+    if (card) fill();
+    return;
+  }
   const text = [now.artist, now.title].filter(Boolean).join(' – ');
   box.className = now.playing ? '' : 'paused';
   const key = JSON.stringify([text, now.playing, now.art.length]);
@@ -50,6 +59,13 @@ function draw() {
 }
 
 function fill() {
+  if (!now) {
+    const text = [why.text, why.players.length ? `Andere Player: ${why.players.join(', ')}` : ''].filter(Boolean).join(' ');
+    if (card.key === text) return;
+    card.key = text;
+    card.replaceChildren(el('p', {}, text), el('button', { type: 'button', onclick: () => { hide(); hooks.setup(); } }, 'Player einstellen'));
+    return;
+  }
   const key = JSON.stringify([now.title, now.artist, now.playing, now.art.length]);
   if (card.key !== key) {
     card.key = key;
@@ -64,13 +80,13 @@ function fill() {
 }
 function show() {
   clearTimeout(leave);
-  if (card || !now) return;
+  if (card || (!now && !why)) return;
   card = el('div', { id: 'card', onmouseenter: () => clearTimeout(leave), onmouseleave: later });
   const r = $('#player').getBoundingClientRect();
   Object.assign(card.style, { top: `${r.bottom + 4}px`, right: '8px' });
   document.body.append(card);
   fill();
-  card.tick = setInterval(() => { if (now) fill(); }, 1000);
+  card.tick = setInterval(() => { if (now || why) fill(); }, 1000);
 }
 function hide() { clearTimeout(leave); if (card) { clearInterval(card.tick); card.remove(); card = null; } }
 function later() { clearTimeout(leave); leave = setTimeout(hide, 250); }
@@ -82,5 +98,5 @@ export function player(wanted, h) {
   hooks = h;
   if (wanted === on) return;
   on = wanted;
-  if (on) poll(); else { clearTimeout(timer); now = null; draw(); }
+  if (on) poll(); else { clearTimeout(timer); now = null; why = null; draw(); }
 }

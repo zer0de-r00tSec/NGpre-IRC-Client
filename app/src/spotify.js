@@ -1,9 +1,14 @@
 // Steuert das Spotify auf diesem Rechner: Linux über MPRIS, macOS über AppleScript, Windows über Fenstertitel und Medientasten.
 import { execFile } from 'node:child_process';
+import fs from 'node:fs/promises';
 import { imageUrl } from './style.js';
 
+// Im AppImage zeigt LD_LIBRARY_PATH auf die Bibliotheken des AppImages; Programme des Systems brauchen die eigenen.
+const env = { ...process.env };
+if (env.APPDIR && env.LD_LIBRARY_PATH) env.LD_LIBRARY_PATH = env.LD_LIBRARY_PATH.split(':').filter((p) => p && !p.startsWith(env.APPDIR)).join(':');
+if (!env.LD_LIBRARY_PATH) delete env.LD_LIBRARY_PATH;
 const run = (cmd, args) => new Promise((resolve, reject) => {
-  execFile(cmd, args, { timeout: 8000, windowsHide: true, maxBuffer: 1024 * 1024 }, (error, out) => (error ? reject(error) : resolve(out.trim())));
+  execFile(cmd, args, { env, timeout: 8000, windowsHide: true, maxBuffer: 1024 * 1024 }, (error, out) => (error ? reject(error) : resolve(out.trim())));
 });
 const OFF = 'Spotify läuft auf diesem Rechner nicht.';
 
@@ -24,10 +29,60 @@ export function metadata(text) {
   };
 }
 
-const mpris = ['call', '--session', '--dest', 'org.mpris.MediaPlayer2.spotify', '--object-path', '/org/mpris/MediaPlayer2', '--method'];
+/** Ruft eine D-Bus-Methode auf, mit gdbus oder, wo das fehlt, mit busctl. */
+async function bus(dest, path, face, method, ...args) {
+  try {
+    return { text: await run('gdbus', ['call', '--session', '--dest', dest, '--object-path', path, '--method', `${face}.${method}`, ...args]) };
+  } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  return { json: JSON.parse(await run('busctl', ['--user', '--json=short', 'call', dest, path, face, method, ...(args.length ? ['s'.repeat(args.length), ...args] : [])]) || '{}').data?.[0] };
+}
+/** Dieselben Angaben aus der JSON-Ausgabe von busctl. */
+export function fromJson(all) {
+  const m = all.Metadata?.data || {};
+  const get = (key) => [m[key]?.data ?? ''].flat().join(', ');
+  return {
+    title: get('xesam:title'), artist: get('xesam:artist'), album: get('xesam:album'), playing: all.PlaybackStatus?.data === 'Playing',
+    art: get('mpris:artUrl'), link: get('xesam:url'), length: Number(get('mpris:length') || 0) / 1e6, position: Number(all.Position?.data || 0) / 1e6,
+  };
+}
+const MPRIS = 'org.mpris.MediaPlayer2.';
+const SPOTIFY = /^(spotify|ncspot|spot$|psst)/i;
+const look = async (name) => {
+  const get = (...args) => bus(MPRIS + name, '/org/mpris/MediaPlayer2', 'org.freedesktop.DBus.Properties', ...args);
+  const read = (r) => (r.json ? fromJson(r.json) : metadata(r.text));
+  const all = await get('GetAll', `${MPRIS}Player`).then(read).catch(() => null);
+  if (all?.title) return { ...all, source: name };
+  // Manche Player geben nicht alles auf einmal heraus
+  const [meta, state] = await Promise.all(['Metadata', 'PlaybackStatus'].map((key) => get('Get', `${MPRIS}Player`, key)));
+  const now = meta.json ? fromJson({ Metadata: meta.json }) : metadata(meta.text);
+  return { ...now, playing: state.json ? state.json.data === 'Playing' : /'Playing'/.test(state.text), source: name };
+};
+class Missing extends Error {
+  constructor(text, players = []) { super(text); this.players = players; }
+}
 const linux = {
-  async now() { return metadata(await run('gdbus', [...mpris, 'org.freedesktop.DBus.Properties.GetAll', 'org.mpris.MediaPlayer2.Player'])); },
-  do: (what) => run('gdbus', [...mpris, `org.mpris.MediaPlayer2.Player.${{ skip: 'Next', prev: 'Previous', play: 'Play', pause: 'Pause' }[what]}`]),
+  async find(source) {
+    let r;
+    try { r = await bus('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'ListNames'); } catch (error) {
+      throw new Missing(error.code === 'ENOENT' ? 'Dafür braucht die App das Programm gdbus (Paket glib2 oder libglib2.0-bin).' : 'Der D-Bus dieser Sitzung ist nicht erreichbar.');
+    }
+    const players = (r.json || [...r.text.matchAll(/'([^']+)'/g)].map((m) => m[1])).filter((n) => n.startsWith(MPRIS)).map((n) => n.slice(MPRIS.length)).sort();
+    const name = source ? players.find((n) => n === source || n.startsWith(`${source}.`)) : players.find((n) => SPOTIFY.test(n));
+    if (name) return { now: await look(name), players };
+    if (!source) {
+      // Spotify im Browser: nur an der Adresse zu erkennen
+      for (const n of players) {
+        const now = await look(n).catch(() => null);
+        if (/^https:\/\/open\.spotify\.com\//.test(now?.link)) return { now, players };
+      }
+    }
+    throw new Missing(source ? `${source} läuft gerade nicht.` : OFF, players);
+  },
+  async now(source) { const { now, players } = await this.find(source); return { ...now, players }; },
+  async do(what, source) {
+    const { now } = await this.find(source);
+    await bus(MPRIS + now.source, '/org/mpris/MediaPlayer2', `${MPRIS}Player`, { skip: 'Next', prev: 'Previous', play: 'Play', pause: 'Pause' }[what]);
+  },
 };
 
 const apple = (script) => run('osascript', ['-e', 'if application "Spotify" is not running then error "off"', '-e', `tell application "Spotify" to ${script}`]);
@@ -65,10 +120,11 @@ const windows = {
 
 const player = { linux, darwin: mac, win32: windows }[process.platform] || linux;
 
-/** Nur Cover von Spotify selbst; alles andere wird nicht geladen. */
+/** Nur Cover von Spotify selbst und Bilder auf diesem Rechner; alles andere wird nicht geladen. */
 export function coverUrl(art) {
   try {
     const url = new URL(String(art).replace(/^https?:\/\/open\.spotify\.com\/image\//, 'https://i.scdn.co/image/'));
+    if (url.protocol === 'file:' && !url.hostname) return url.href;
     return url.protocol === 'https:' && /(^|\.)(scdn\.co|spotifycdn\.com)$/.test(url.hostname) ? url.href : '';
   } catch { return ''; }
 }
@@ -78,6 +134,11 @@ async function load(url, get) {
   if (!url || cover.url === url) return url ? cover.data : '';
   cover = { url, data: '' };                 // auch nach einem Fehler nicht ständig neu versuchen
   try {
+    if (url.startsWith('file:')) {
+      const body = await fs.readFile(new URL(url));
+      if (body.length < 3e6) cover = { url, data: imageUrl(body) };
+      return cover.data;
+    }
     const r = await get(url, { signal: AbortSignal.timeout(5000), credentials: 'omit' });
     const body = Buffer.from(await r.arrayBuffer());
     if (r.ok && body.length < 3e6) cover = { url, data: imageUrl(body) };
@@ -85,12 +146,15 @@ async function load(url, get) {
   return cover.data;
 }
 
-/** what: now liefert den Titel, alles andere steuert. get lädt das Cover. */
-export async function spotify(what, get) {
-  let now;
+/** what: now liefert den Titel oder, warum es keinen gibt; alles andere steuert. get lädt das Cover. */
+export async function spotify(what, get, source = '') {
+  const why = (error) => (error instanceof Missing ? error.message : OFF);
+  if (what !== 'now') {
+    try { await player.do(what, source); } catch (error) { throw new Error(why(error)); }
+    return null;
+  }
   try {
-    if (what !== 'now') { await player.do(what); return null; }
-    now = await player.now();
-  } catch { throw new Error(OFF); }
-  return { ...now, art: await load(coverUrl(now.art), get), slow: process.platform === 'win32' };
+    const now = await player.now(source);
+    return { ...now, found: true, art: await load(coverUrl(now.art), get), slow: process.platform === 'win32' };
+  } catch (error) { return { found: false, title: '', text: why(error), players: error.players || [] }; }
 }

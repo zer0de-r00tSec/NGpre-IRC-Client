@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+from .crypto import write_private
 
 log = logging.getLogger("ngpre.menus")
 SHIPPED = Path(__file__).parent / "menus"
@@ -66,7 +69,10 @@ def _entries(raw: Any, where: str, left: list[int], depth: int = 1) -> list[Any]
 
 def _read(path: Path) -> dict[str, Any] | None:
     with path.open("rb") as file:
-        data = file.read(MAX_BYTES + 1)
+        return parse(file.read(MAX_BYTES + 1))
+
+
+def parse(data: bytes) -> dict[str, Any] | None:
     if len(data) > MAX_BYTES:
         raise MenuError("Datei ist zu groß")
     raw = yaml.safe_load(data.decode("utf-8"))
@@ -113,3 +119,17 @@ def load_menus(own: Path, shipped: Path = SHIPPED) -> dict[str, Any]:
             else:
                 menus[key] = menu
     return {"menus": list(menus.values()), "errors": errors}
+
+
+def add_menus(own: Path, files: dict[str, Any]) -> None:
+    """Store menu files from the app; all are checked first, so a bad one changes nothing."""
+    for name, text in files.items():
+        if not re.fullmatch(r"\w[\w.-]{0,80}\.yaml", name) or not isinstance(text, str):
+            raise ValueError(f"{name}: Nur .yaml-Dateien ohne Leerzeichen im Namen.")
+        try:
+            parse(text.encode())
+        except (MenuError, yaml.YAMLError, RecursionError) as exc:
+            raise ValueError(f"{name}: {exc}")
+    own.mkdir(parents=True, exist_ok=True)
+    for name, text in files.items():
+        write_private(own / name, text.encode())

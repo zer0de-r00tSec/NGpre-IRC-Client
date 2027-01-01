@@ -42,10 +42,47 @@ export function wall(box, s, scale = 1) {
     backgroundImage: s.image ? `url("${s.image}")` : '', backgroundPosition: at, transformOrigin: at,
     backgroundRepeat: s.fit === 'tile' ? 'repeat' : 'no-repeat',
     backgroundSize: { cover: 'cover', contain: 'contain', stretch: '100% 100%' }[s.fit] || 'auto',
-    transform: own ? '' : `scale(${s.zoom / 100})`,
+    transform: own ? '' : `scale(${(s.fit === 'cover' || s.fit === 'stretch' ? Math.max(100, s.zoom) : s.zoom) / 100})`,      // Füllen heißt füllen
   });
   box.wanted = s;
   if (own && s.image) imageSize(s.image).then((z) => { if (z && box.wanted === s) box.style.backgroundSize = `${(z.w * s.zoom * scale) / 100}px`; });
+}
+
+const picture = (image) => new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = image; });
+/** Findet leere Ränder (einfarbig oder durchsichtig). Liefert {x, y, w, h} in Anteilen oder null, wenn es nichts zu schneiden gibt. */
+export function margins({ data, width, height }) {
+  const px = (x, y) => { const i = (y * width + x) * 4; const a = data[i + 3] / 255; return [data[i] * a, data[i + 1] * a, data[i + 2] * a]; };
+  const line = (row, n) => Array.from({ length: row ? width : height }, (_, k) => (row ? px(k, n) : px(n, k)));
+  const scan = (row, from, to, step) => {
+    const edge = line(row, from);
+    const mean = [0, 1, 2].map((c) => edge.reduce((s, p) => s + p[c], 0) / edge.length);
+    let n = from;
+    for (; n !== to; n += step) {
+      const own = line(row, n);
+      if (own.filter((p) => p.some((v, c) => Math.abs(v - mean[c]) > 26)).length > own.length * 0.02) break;
+    }
+    return n;
+  };
+  const top = scan(true, 0, height, 1); const left = scan(false, 0, width, 1);
+  if (top >= height || left >= width) return null;
+  const bottom = scan(true, height - 1, -1, -1) + 1; const right = scan(false, width - 1, -1, -1) + 1;
+  const box = { x: left / width, y: top / height, w: (right - left) / width, h: (bottom - top) / height };
+  return box.w * box.h < 0.88 && box.w > 0.05 && box.h > 0.05 ? box : null;
+}
+export async function findMargins(image) {
+  const img = await picture(image);
+  const k = Math.min(1, 400 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = new OffscreenCanvas(Math.max(1, Math.round(img.naturalWidth * k)), Math.max(1, Math.round(img.naturalHeight * k)));
+  const g = c.getContext('2d');
+  g.drawImage(img, 0, 0, c.width, c.height);
+  return margins(g.getImageData(0, 0, c.width, c.height));
+}
+export async function cutImage(image, { x, y, w, h }) {
+  const img = await picture(image);
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * w); c.height = Math.round(img.naturalHeight * h);
+  c.getContext('2d').drawImage(img, img.naturalWidth * x, img.naturalHeight * y, c.width, c.height, 0, 0, c.width, c.height);
+  return c.toDataURL('image/webp', 0.93);
 }
 
 let faded = 100;

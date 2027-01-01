@@ -194,10 +194,19 @@ const handlers = {
     const file = await pickFile([{ name: 'Addons', extensions: ['py', 'lua'] }], 512 * 1024);
     return file && { name: file.name, text: file.data.toString('utf8') };
   },
+  async 'pack.pick'() {
+    const file = await pickFile([{ name: 'NGpre-Paket', extensions: ['ngpre-paket'] }], 4 * 1024 * 1024);
+    if (!file) return null;
+    let raw;
+    try { raw = JSON.parse(file.data.toString('utf8')); } catch { raw = null; }
+    const texts = (x) => Object.fromEntries(Object.entries(x || {}).filter(([, v]) => typeof v === 'string'));
+    if (raw?.format !== 'ngpre-paket') throw new Error('Das ist kein Paket für NGpre-IRC-Client.');
+    return { name: String(raw.name || file.name).slice(0, 80), menus: texts(raw.menus), addons: texts(raw.addons) };
+  },
   sysinfo: () => sysinfo(),
-  spotify: ({ what }) => {
+  spotify: ({ what, source }) => {
     if (!['now', 'skip', 'prev', 'play', 'pause'].includes(what)) throw new Error('Unbekannter Befehl');
-    return spotify(what, (...args) => net.fetch(...args));
+    return spotify(what, (...args) => net.fetch(...args), /^[\w.-]{0,100}$/.test(source ?? '') ? source : '');
   },
   copy: ({ text }) => clipboard.writeText(String(text)),
   link: ({ url }) => openExternal(url),

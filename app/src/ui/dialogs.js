@@ -1,7 +1,7 @@
 import { announce, HELP, NP, SAMPLE } from './announce.js';
 import { $, check, combo, dialog, el, field } from './dom.js';
 import { lines as infoLines, PARTS, SYSINFO } from './sysinfo.js';
-import { BASIC, FONTS, imageSize, IRC, loadFonts, style } from './style.js';
+import { BASIC, cutImage, findMargins, FONTS, imageSize, IRC, loadFonts, style } from './style.js';
 import { strip } from './format.js';
 
 export { field };
@@ -89,7 +89,7 @@ export const UI = {
   theme: 'auto', size: 14, times: true, timeformat: 'HH:mm:ss', nickcol: 15, users: true, modes: true, lag: 'both', notify: true, player: true, np: NP,
 };
 
-export function settings(config, spans) {
+export function settings(config, spans, info) {
   const ui = { ...UI, ...config.ui };
   const { irc_conf_mode: quiet, ...core } = config.core;
   const f = {
@@ -106,6 +106,20 @@ export function settings(config, spans) {
   const me = Object.fromEntries(Object.entries(config.identity).map(([k, v]) => [k, text(v)]));
   const sample = el('div.sample');
   const show = () => { const a = announce(f.np.value, SAMPLE); sample.replaceChildren(...(a.plain ? [] : ['* ', me.nick.value, ' ']), ...spans(a.plain ? a.text : a.text.slice(4))); };
+  const source = el('select', {}, el('option', { value: '' }, 'Spotify (von selbst finden)'));
+  const state = el('p.hint', {}, 'Suche Spotify …');
+  const seek = async () => {
+    const now = await api.call('spotify', { what: 'now', source: source.value }).catch((ex) => ({ text: ex.message }));
+    const want = source.value || localStorage.player || '';
+    const names = [...new Set([...(now.players || []), ...(want ? [want] : [])])];
+    source.replaceChildren(el('option', { value: '' }, 'Spotify (von selbst finden)'), ...names.map((n) => el('option', { value: n }, n)));
+    source.value = want;
+    state.textContent = now.found ? `Gefunden${now.source ? ` (${now.source})` : ''}: ${now.title ? [now.artist, now.title].filter(Boolean).join(' – ') : 'es läuft gerade nichts'}`
+      : `${now.text}${now.players?.length ? ` Andere Player, die gerade offen sind: ${now.players.join(', ')}.` : ' Starte Spotify auf diesem Rechner und schau noch einmal nach.'}`;
+  };
+  source.addEventListener('change', () => { localStorage.player = source.value; seek(); });
+  if (localStorage.player) { source.append(el('option', { value: localStorage.player }, localStorage.player)); source.value = localStorage.player; }
+  seek();
   f.np.addEventListener('input', show);
   show();
   return dialog({
@@ -118,13 +132,13 @@ export function settings(config, spans) {
       check('Bei Erwähnung oder privater Nachricht benachrichtigen', f.notify),
       check('Join, Part und Quit ausblenden', f.quiet),
       check('Spotify-Player oben rechts anzeigen', f.player),
-      el('details', {}, el('summary', {}, 'Spotify-Ansage (/np)'), el('div.stack', {}, field('Vorlage', f.np), sample, el('p.hint', {}, HELP),
+      el('details', {}, el('summary', {}, 'Spotify: Player und Ansage (/np)'), el('div.stack', {}, field('Quelle auf diesem Rechner', source), state, el('div.buttons', {}, el('button', { type: 'button', onclick: seek }, 'Noch einmal suchen')), field('Vorlage', f.np), sample, el('p.hint', {}, HELP),
         el('div.buttons', {}, el('button', { type: 'button', onclick: () => { f.np.value = NP; show(); } }, 'Standard')))),
       el('details', {}, el('summary', {}, 'Nick und Name (wenn beim Netz nichts steht)'), el('div.cols', {}, field('Nick', me.nick), field('Zweiter Nick', me.nick2),
         field('Dritter Nick', me.nick3), field('Benutzername', me.username), field('Realname', me.realname))),
       el('details', {}, el('summary', {}, 'Erweitert'), field('Einstellungen des Kerns (name = wert, wie bei /set)', f.core)),
     ],
-    extra: [el('button', { type: 'button', onclick: () => look(config) }, 'Farben und Hintergrund …')],
+    extra: [el('button', { type: 'button', onclick: () => look(config) }, 'Farben und Hintergrund …'), el('button', { type: 'button', onclick: info }, 'Systeminfo …')],
     async ok() {
       const extra = {};
       for (const line of lines(f.core.value)) {
@@ -261,11 +275,19 @@ export function look(config) {
       type: 'color', value: now.colors[key] || style.color(key), oninput: (e) => change({ colors: { ...now.colors, [key]: e.target.value } }),
     }), label);
     const font = (key) => { const i = text(now[key], { placeholder: 'Standard' }); i.addEventListener('change', () => change({ [key]: i.value.trim() })); return fontBox(i); };
-    const fit = el('select', { onchange: (e) => change({ fit: e.target.value }) },
+    const fit = el('select', { onchange: (e) => { change({ fit: e.target.value, zoom: 100, x: 50, y: 50 }); draw(); } },
       [['contain', 'Ganzes Bild zeigen'], ['cover', 'Fenster füllen (schneidet ab)'], ['stretch', 'Strecken'], ['center', 'Echte Größe'], ['tile', 'Kacheln']].map(([value, l]) => el('option', { value }, l)));
     fit.value = now.fit;
     const about = el('span.hint', {}, now.image ? now.imageName || 'Bild' : 'Kein Bild gewählt');
     if (now.image) imageSize(now.image).then((z) => { if (z) about.append(` (${z.w} × ${z.h})`); });
+    const cut = el('button', { type: 'button', hidden: true, title: 'Der Rand ist einfarbig oder durchsichtig. Ohne ihn füllt das Motiv das Fenster.' }, 'Leeren Rand abschneiden');
+    const { image } = now;
+    if (image) {
+      findMargins(image).then((m) => {
+        cut.hidden = !m;
+        cut.onclick = async () => { const next = await cutImage(image, m); change({ image: next, fit: 'cover', zoom: 100, x: 50, y: 50 }); draw(); };
+      }).catch(() => {});
+    }
     body.replaceChildren(...[
       el('div.cols', {}, field('Schriftart im Chat', font('font')), field('Schriftart der Oberfläche', font('uiFont'))),
       el('h3', {}, 'Oberfläche'), el('div.swatches', {}, BASIC.map(swatch)),
@@ -280,8 +302,8 @@ export function look(config) {
           } catch (ex) { $('#dialog .error').textContent = ex.message; }
         },
       }, now.image ? 'Anderes Bild' : 'Bild wählen'),
-      now.image && el('button', { type: 'button', onclick: () => { change({ image: '', imageName: '', panel: 100 }); draw(); } }, 'Bild entfernen'), about),
-      now.image && el('div.cols', {}, field('Anpassen', fit), field('Größe', range('zoom', 10, 400)), field('Links bis rechts', range('x', 0)), field('Oben bis unten', range('y', 0)),
+      now.image && el('button', { type: 'button', onclick: () => { change({ image: '', imageName: '', panel: 100 }); draw(); } }, 'Bild entfernen'), now.image && cut, about),
+      now.image && el('div.cols', {}, field('Anpassen', fit), field('Größe', range('zoom', now.fit === 'cover' || now.fit === 'stretch' ? 100 : 10, 400)), field('Links bis rechts', range('x', 0)), field('Oben bis unten', range('y', 0)),
         field('Deckkraft der Flächen über dem Bild', range('panel', 0))),
       style.canFade && field('Deckkraft des ganzen Fensters', range('opacity', 30)),
     ].filter(Boolean));
@@ -379,8 +401,8 @@ export async function modules(S, { run, scripts, nicks }) {
 }
 
 // ---------- Systeminfo ----------
-/** Vorschau und Auswahl. load(from) holt die Daten, send(zeilen, public) schreibt sie in den Chat. */
-export function sysinfo(config, { spans, load, send, version }) {
+/** Auswahl mit Vorschau. load(from) holt die Daten. */
+export function sysinfo(config, { spans, load, version }) {
   const pref = { ...SYSINFO, ...config.ui?.sysinfo };
   const pick = (value, all) => { const s = el('select', {}, all.map(([v, l]) => el('option', { value: v }, l))); s.value = value; return s; };
   const from = pick(pref.from, [['pc', 'Dieser Rechner'], ['docker', 'Server mit dem Docker']]);
@@ -398,17 +420,12 @@ export function sysinfo(config, { spans, load, send, version }) {
     try { const got = await load(want); if (want === from.value) { info = got; draw(); } } catch (ex) { sample.textContent = ex.message; }
   };
   const save = () => req('config.set', { ui: { ...config.ui, sysinfo: now() } });
-  const act = (open) => async () => {
-    if (!info) return;
-    try { await save(); await send(made(), open); $('#dialog').close(); } catch (ex) { $('#dialog .error').textContent = ex.message; }
-  };
   from.addEventListener('change', fetch);
   [look, ...parts.map(([, b]) => b)].forEach((n) => n.addEventListener('change', draw));
   fetch();
   return dialog({
-    title: 'Systeminfo', wide: true, okText: null, cancelText: 'Schließen',
+    title: 'Systeminfo', wide: true, ok: save,
     body: [el('div.cols', {}, field('Von', from), field('Aussehen', look)), el('div.checks', {}, parts.map(([, b, label]) => check(label, b))), sample,
-      el('p.hint', {}, '/sysinfo schreibt genau das in den Chat, /sysinfo -e zeigt es nur dir.')],
-    extra: [el('button', { type: 'button', onclick: act(false) }, 'Nur mir zeigen'), el('button.primary', { type: 'button', onclick: act(true) }, 'In den Chat schreiben')],
+      el('p.hint', {}, 'Nutzer > Systeminfo und /sysinfo schreiben genau das in den Chat, /sysinfo -e zeigt es nur dir.')],
   });
 }
