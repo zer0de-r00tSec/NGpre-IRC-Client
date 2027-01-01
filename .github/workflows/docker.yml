@@ -1,0 +1,37 @@
+# Baut das Docker-Image, testet es und legt es auf ghcr.io ab.
+name: Docker-Image bauen
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths: [Dockerfile, .dockerignore, "core/**", "gateway/**", "unraid/**", tests/test_image.py, .github/workflows/docker.yml]
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: docker-${{ github.ref }}
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    env:
+      IMAGE: ghcr.io/zer0de-r00tsec/ngpre-irc-client
+    steps:
+      - uses: actions/checkout@v4
+      - run: >
+          docker build -t "$IMAGE:latest"
+          --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"
+          --label "org.opencontainers.image.revision=$GITHUB_SHA"
+          --label "org.opencontainers.image.licenses=GPL-2.0-or-later" .
+      - name: Image testen
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ngircd python3-pytest python3-yaml python3-cryptography
+          sudo env NGPRE_IMAGE="$IMAGE:latest" PYTHONPATH=gateway /usr/bin/python3 -m pytest -v tests/test_image.py
+      - name: Hochladen
+        run: |
+          echo "${{ github.token }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            docker tag "$IMAGE:latest" "$IMAGE:$GITHUB_REF_NAME"
+            docker push "$IMAGE:$GITHUB_REF_NAME"
+          fi
+          docker push "$IMAGE:latest"

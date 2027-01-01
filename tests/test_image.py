@@ -4,8 +4,11 @@ NGPRE_IMAGE=ngpre-irc-client pytest tests/test_image.py
 """
 import os
 import re
+import shlex
 import subprocess
 import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import pytest
 import yaml
@@ -21,7 +24,19 @@ def docker(*args, check=True):
     return subprocess.run(["docker", *args], capture_output=True, text=True, check=check)
 
 
-def test_image(tmp_path):
+COMPOSE = ["--init", "--user", "1000:1000", "--read-only", "--tmpfs", "/tmp", "--cap-drop", "ALL",
+           "--security-opt", "no-new-privileges:true"]
+
+
+def unraid():
+    """The options Unraid passes on from the template."""
+    root = ET.parse(Path(__file__).parent.parent / "unraid/ngpre-irc.xml").getroot()
+    env = [f"{c.get('Target')}={c.text or ''}" for c in root.iter("Config") if c.get("Type") == "Variable"]
+    return shlex.split(root.findtext("ExtraParams")) + [a for e in env for a in ("-e", e)]
+
+
+@pytest.mark.parametrize("options, owner", [(COMPOSE, 1000), (unraid(), 99)], ids=["compose", "unraid"])
+def test_image(tmp_path, options, owner):
     irc, plain, port = free_port(), free_port(), free_port()
     ensure_certificate(tmp_path / "irc.pem", tmp_path / "irc.key", ["localhost"])
     (tmp_path / "ngircd.conf").write_text(
@@ -39,13 +54,13 @@ def test_image(tmp_path):
     (tmp_path / "config/client.yaml").write_text(yaml.safe_dump({"identity": {"nick": "tester"}, "networks": [{
         "name": "Test", "servers": [f"localhost:+{irc}"], "channels": ["#lobby"], "autoconnect": True,
         "login": "pass", "password": NET_SECRET, "allow_invalid_cert": True}]}))
-    subprocess.run(["chown", "-R", "1000:1000", *(str(tmp_path / n) for n in ("config", "data", "keys"))], check=True)
+    before = "0:0" if owner == 99 else "1000:1000"       # Unraid creates the folders as root
+    subprocess.run(["chown", "-R", before, *(str(tmp_path / n) for n in ("config", "data", "keys"))], check=True)
     ircd = subprocess.Popen(["ngircd", "-n", "-f", str(tmp_path / "ngircd.conf")], stdout=subprocess.DEVNULL)
     name = f"ngpre-test-{port}"
     try:
         wait_port(irc)
-        docker("run", "-d", "--name", name, "--network", "host", "--init", "--user", "1000:1000", "--read-only",
-               "--tmpfs", "/tmp", "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true",
+        docker("run", "-d", "--name", name, "--network", "host", *options,
                *(a for n in ("config", "data", "keys") for a in ("-v", f"{tmp_path / n}:/{n}")), IMAGE)
         wait_port(port)
         time.sleep(1)
@@ -63,6 +78,11 @@ def test_image(tmp_path):
         app.ask("input", buffer=app.buffer("#lobby"), text="aus dem container")
         assert "+OK *" in peer.until("PRIVMSG #lobby")
         assert docker("exec", name, "python3", "-m", "ngpre_gateway", "health", check=False).returncode == 0
+        status = docker("exec", name, "sh", "-c", "cat /proc/[0-9]*/status", check=False).stdout
+        assert f"Uid:\t{owner}\t{owner}\t{owner}\t{owner}" in status
+        docker("exec", "-i", name, "sh", "-c", "echo neues-passwort-123 | python3 -m ngpre_gateway passwd")
+        files = [p for n in ("config", "data", "keys") for p in (tmp_path / n, *(tmp_path / n).rglob("*"))]
+        assert {p.lstat().st_uid for p in files} == {owner}
         start = time.time()
         docker("stop", "-t", "20", name)
         assert time.time() - start < 12

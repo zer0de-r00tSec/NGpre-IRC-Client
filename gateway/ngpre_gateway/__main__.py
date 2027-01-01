@@ -48,6 +48,31 @@ def check_writable(*folders: Path) -> None:
                               "Ordner vor dem ersten Start anlegen oder PUID/PGID in .env anpassen.")
 
 
+def drop_root(*folders: Path) -> None:
+    """Started as root (Unraid creates missing folders as root): hand the folders over and give root up for good."""
+    if os.getuid() != 0 or "PUID" not in os.environ:
+        return
+    try:
+        uid, gid = int(os.environ["PUID"]), int(os.environ.get("PGID", "100"))
+    except ValueError:
+        raise ConfigError("PUID und PGID müssen Zahlen sein") from None
+    if uid <= 0 or gid <= 0:
+        raise ConfigError("PUID und PGID müssen größer als 0 sein")
+    for folder in folders:
+        folder.mkdir(parents=True, exist_ok=True)
+        if (info := folder.stat()).st_uid == uid and info.st_gid == gid:
+            continue
+        for root, dirs, files in os.walk(folder):
+            for name in (*dirs, *files):
+                os.chown(os.path.join(root, name), uid, gid, follow_symlinks=False)
+        os.chown(folder, uid, gid)          # last, so that an interrupted run starts over
+    os.setgroups([])
+    os.setgid(gid)
+    os.setuid(uid)
+    os.umask(0o077)
+    os.environ["HOME"] = "/tmp"
+
+
 def healthy(cfg: dict) -> bool:
     context = ssl.create_default_context()
     context.check_hostname, context.verify_mode = False, ssl.CERT_NONE      # only asks: does it answer?
@@ -128,6 +153,7 @@ def main() -> None:
     command = sys.argv[1] if len(sys.argv) > 1 else "run"
     config_dir, data, keys = paths()
     try:
+        drop_root(config_dir, data, keys)
         if command == "run":
             asyncio.run(run())
         elif command == "fingerprint":

@@ -23,6 +23,22 @@ Läuft dein Benutzer nicht mit der ID 1000, lege vorher eine `.env` mit `PUID=` 
 
 Voreingestellt ist `irc.ngp.re:+6697` mit `#NGPre.Talk`. Alles andere stellt jeder selbst ein.
 
+## Unraid
+
+Im Unraid-Terminal die Vorlage holen:
+
+```sh
+wget -O /boot/config/plugins/dockerMan/templates-user/my-ngpre-irc.xml \
+  https://raw.githubusercontent.com/zer0de-r00tSec/NGpre-IRC-Client/main/unraid/ngpre-irc.xml
+```
+
+Dann **Docker > Add Container**, bei **Template** `ngpre-irc` wählen und auf **Apply** klicken. Erstes Passwort und
+Fingerabdruck stehen im Log des Containers. In der App trägst du die IP des Unraid-Servers und Port 7697 ein.
+
+Alles liegt unter `/mnt/user/appdata/ngpre-irc`. Der Container gibt die Ordner an `nobody:users` (99:100) und legt die
+Root-Rechte danach ab. Passwort vergessen: in der Konsole des Containers `python3 -m ngpre_gateway passwd`, danach neu
+starten.
+
 ## App
 
 Ein eigenes Fenster für Windows, Linux und macOS. Aus dem Quelltext starten (braucht Node.js 22):
