@@ -18,7 +18,7 @@ export function checkStyle(raw) {
     imageName: image && typeof raw.imageName === 'string' ? raw.imageName.replace(/[\x00-\x1f\x7f]/g, '').slice(0, 120) : '',
     fit: ['cover', 'contain', 'stretch', 'tile', 'center'].includes(raw.fit) ? raw.fit : 'cover',
     zoom: range(raw.zoom, 10, 400, 100), x: range(raw.x, 0, 100, 50), y: range(raw.y, 0, 100, 50),
-    panel: range(raw.panel, 0, 100, 100), opacity: range(raw.opacity, 30, 100, 100),
+    panel: range(raw.panel, 0, 100, 100), veil: range(raw.veil, 0, 100, 0), opacity: range(raw.opacity, 30, 100, 100),
   };
 }
 export const emptyStyle = () => checkStyle({ format: FORMAT });

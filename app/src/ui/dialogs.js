@@ -302,9 +302,9 @@ export function look(config) {
           } catch (ex) { $('#dialog .error').textContent = ex.message; }
         },
       }, now.image ? 'Anderes Bild' : 'Bild wählen'),
-      now.image && el('button', { type: 'button', onclick: () => { change({ image: '', imageName: '', panel: 100 }); draw(); } }, 'Bild entfernen'), now.image && cut, about),
+      now.image && el('button', { type: 'button', onclick: () => { change({ image: '', imageName: '', panel: 100, veil: 0 }); draw(); } }, 'Bild entfernen'), now.image && cut, about),
       now.image && el('div.cols', {}, field('Anpassen', fit), field('Größe', range('zoom', now.fit === 'cover' || now.fit === 'stretch' ? 100 : 10, 400)), field('Links bis rechts', range('x', 0)), field('Oben bis unten', range('y', 0)),
-        field('Deckkraft der Flächen über dem Bild', range('panel', 0))),
+        field('Bild im Chat abschwächen (ganz links: volle Farben)', range('veil', 0)), field('Leisten über dem Bild (ganz rechts: deckend)', range('panel', 0))),
       style.canFade && field('Deckkraft des ganzen Fensters', range('opacity', 30)),
     ].filter(Boolean));
   };

@@ -6,7 +6,7 @@ export const BASIC = [['bg', 'Chat'], ['bg2', 'Leisten'], ['bg3', 'Knöpfe'], ['
   ['accent', 'Akzent'], ['accent-bg', 'Auswahl'], ['hl', 'Erwähnung'], ['msg', 'Neue Nachricht'], ['bad', 'Warnung']];
 export const IRC = ['Weiß', 'Schwarz', 'Blau', 'Grün', 'Rot', 'Braun', 'Lila', 'Orange', 'Gelb', 'Hellgrün', 'Türkis', 'Cyan', 'Hellblau', 'Pink',
   'Grau', 'Hellgrau'].map((label, i) => [`irc${i}`, `${i} ${label}`]);
-const EMPTY = { format: 'ngpre-stil', version: 1, theme: 'auto', font: '', uiFont: '', colors: {}, image: '', imageName: '', fit: 'contain', zoom: 100, x: 50, y: 50, panel: 100, opacity: 100 };
+const EMPTY = { format: 'ngpre-stil', version: 1, theme: 'auto', font: '', uiFont: '', colors: {}, image: '', imageName: '', fit: 'contain', zoom: 100, x: 50, y: 50, panel: 100, veil: 0, opacity: 100 };
 
 /** Schriften für die Auswahl; die installierten kommen dazu, sobald das System sie nennt. */
 export const FONTS = ['Cascadia Mono', 'Consolas', 'Courier New', 'DejaVu Sans Mono', 'Fira Code', 'JetBrains Mono', 'Menlo', 'Segoe UI', 'Arial', 'Verdana'];
@@ -94,6 +94,8 @@ function paint(s) {
     if (font) root.style.setProperty(name, `"${font.replace(/["\\]/g, '')}"`); else root.style.removeProperty(name);
   }
   root.style.setProperty('--panel', `${s.image ? s.panel : 100}%`);
+  root.style.setProperty('--veil', `${s.image ? s.veil ?? 0 : 100}%`);
+  root.classList.toggle('pic', Boolean(s.image));
   wall(document.querySelector('#main > .wall'), s);
   const mini = document.querySelector('.mini > .wall');
   if (mini) wall(mini, s, 0.35);

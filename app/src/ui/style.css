@@ -14,7 +14,8 @@
   --irc7: #b35400; --irc8: #8a6d00; --irc9: #3c8a10; --irc10: #0b7a59; --irc11: #1f7a80; --irc12: #3b5fc0;
   --irc13: #a8326c; --irc14: #6b7280; --irc15: #7b828d;
 }
-:root { --panel: 100%; --p-bg: color-mix(in srgb, var(--bg) var(--panel), transparent);
+/* Mit Bild: Im Chat liegt von Haus aus nichts darüber (--veil), nur die Leisten sind halb deckend (--panel) */
+:root { --panel: 100%; --veil: 100%; --p-bg: color-mix(in srgb, var(--bg) var(--veil), transparent);
   --p-bg2: color-mix(in srgb, var(--bg2) var(--panel), transparent); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -89,6 +90,7 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: r
 #log { flex: 1; overflow-y: scroll; overflow-anchor: none; padding: 4px 0; user-select: text; outline: none;
   font: var(--size)/1.42 var(--font, "Cascadia Mono"), "Cascadia Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace; }
 .ln { display: grid; grid-template-columns: auto calc(var(--nickcol, 15ch) + 19px) 1fr; padding: 0 10px; }
+.pic #log, .pic .mini .text { text-shadow: 0 0 2px var(--bg), 0 0 2px var(--bg), 0 0 4px var(--bg); }
 #log.edge, #log.edge * { cursor: col-resize; } #log.edge .who { border-color: var(--accent); }
 .ln:hover { background: var(--bg2); }
 .ln time { color: var(--dim); padding-right: 10px; }

@@ -315,6 +315,7 @@ try {
     assert.equal(await v('--accent'), '#ff00aa');
     assert.equal(await v('--font'), '"DejaVu Serif"');
     assert.deepEqual(await page.evaluate(() => { const w = document.querySelector('#main > .wall'); return [w.style.backgroundSize, w.clientWidth === innerWidth, w.clientHeight === innerHeight]; }), ['contain', true, true]);
+    assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('main')).backgroundColor), /(, 0|\/ 0)\)$/, 'kein Schleier über dem Bild im Chat');
     await shot(page, '8-bild');
     // Fenster füllen: ein breites, kurzes Motiv mit viel leerem Rand
     const art = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 1000; c.height = 800; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 1000, 800); for (let i = 0; i < 20; i += 1) { g.fillStyle = i % 2 ? '#0f0' : '#0a0'; g.fillRect(i * 50, 0, 50, 200); } return c.toDataURL('image/png'); });
