@@ -33,7 +33,7 @@ Voreingestellt ist `irc.ngp.re:+6697` mit `#NGPre.Talk`. Alles andere stellt jed
 | `data/addons/` | Eigene Module: `.py` und `.lua` werden beim Start geladen, sonst `/load datei.py` |
 | `keys/master.key` | Schlüssel für Verlauf, FiSH-Keys und Passwörter. **Getrennt sichern.** Ohne ihn sind die Daten verloren |
 
-HexChat-Skripte in Lua laufen unverändert. In Python-Skripten `import hexchat` durch `import zoitechat as hexchat` ersetzen.
+Vorhandene HexChat-Skripte mit `import hexchat` laufen ohne Änderung weiter.
 
 ## Sicherheit
 
