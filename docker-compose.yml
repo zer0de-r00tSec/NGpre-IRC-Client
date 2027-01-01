@@ -1,0 +1,23 @@
+services:
+  ngpre-irc:
+    build: .
+    image: ngpre-irc-client
+    container_name: ngpre-irc
+    restart: unless-stopped
+    init: true
+    user: "${PUID:-1000}:${PGID:-1000}"
+    ports:
+      - "${NGPRE_PORT:-7697}:7697"
+    volumes:
+      - ./config:/config
+      - ./data:/data
+      - ./keys:/keys
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      # Leer: beim ersten Start steht ein Zufallspasswort einmalig im Log
+      NGPRE_PASSWORD: ${NGPRE_PASSWORD:-}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 20s

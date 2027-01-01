@@ -1,0 +1,52 @@
+# Protokoll zwischen App und Docker
+
+TLS 1.3 auf Port 7697, darin ein JSON-Objekt pro Zeile (UTF-8, `\n`). Die App merkt sich beim ersten Verbinden den
+SHA-256-Fingerabdruck des Zertifikats und warnt, wenn er sich ändert.
+
+## Anmeldung
+
+Die erste Zeile muss innerhalb von 15 Sekunden kommen, alles andere beendet die Verbindung ohne Antwort.
+
+```json
+{"op":"auth","password":"...","remember":true,"device":"Laptop"}
+{"op":"auth","token":"..."}
+```
+
+Antwort `auth.ok` mit `token` und `expires` (Unix-Zeit), danach sofort `state`. Oder `auth.failed` mit `text`.
+Mit `remember` gilt das Token 30 Tage, sonst höchstens 12 Stunden und nur bis zum Neustart des Containers.
+
+`state` enthält `buffers` (alle gespeicherten Fenster mit `unread` und `highlights`), `open` (gerade offene),
+`servers`, `config`, `menus` (von Skripten), `asks` (offene Rückfragen) und `dccs`.
+
+## Befehle
+
+Mit `id` kommt `{"ev":"reply","re":id,"ok":true,...}` zurück, bei Fehlern `ok:false` und `text`.
+
+| `op` | Felder | Wirkung |
+|---|---|---|
+| `input` | `buffer`, `text`, `plain` | Wie getippt. Mit `plain` wird `/` nicht als Befehl gelesen |
+| `history` | `buffer`, `before` oder `after`, `limit` (max. 500) | `lines` in Lesereihenfolge, `more` |
+| `search` | `text`, `buffer`, `before`, `limit` | Neueste Treffer zuerst; `next` als `before` weitergeben, 0 = Ende |
+| `users` | `buffer` | Nickliste |
+| `read` | `buffer`, `line` | Gelesen bis, gilt für alle Geräte |
+| `focus`, `close` | `buffer` | Fenster wählen oder schließen |
+| `buffer.delete` | `buffer` | Verlauf eines geschlossenen Fensters löschen |
+| `connect`, `disconnect` | `network` | Netz verbinden oder trennen |
+| `config.set` | `identity`, `networks`, `core`, `ui` | Ersetzt die genannten Abschnitte. Fehlt `password`, bleibt das alte; umbenennen mit `old_name` |
+| `answer` | `ask`, `value`, `cancel` | Rückfrage beantworten (ja/nein: `"1"` oder `"0"`) |
+| `dcc.accept`, `dcc.abort` | `dcc` | |
+| `rawlog` | `on` | Rohdaten mitlesen |
+| `password` | `old`, `new` | Passwort ändern, meldet alle Geräte ab |
+| `logout` | `all` | Dieses oder alle Geräte abmelden |
+| `ping` | | |
+
+## Ereignisse
+
+`line` (`buffer`, `id`, `ts`, `level`, `text`), `buffer.open`, `buffer.close`, `buffer.delete`, `read`, `topic`, `modes`,
+`parted`, `user.add`, `user.update`, `user.del`, `user.clear`, `server`, `nick`, `server.close`, `lag`, `typing`, `clear`,
+`beep`, `flash`, `focus`, `input` (Skript ändert die Textzeile), `menu`, `menu.del`, `ask`, `ask.done`, `dcc`, `dcc.del`,
+`chanlist.start`, `chanlist.item`, `chanlist.end`, `search` (aus `/lastlog`), `message`, `open_url`, `open_networks`,
+`rawlog`, `config`, `core` (`running`), `logout`.
+
+`level`: 0 ohne Markierung, 1 Ereignis, 2 Nachricht, 3 Erwähnung. `text` enthält mIRC-Farbcodes, ein Tabulator trennt
+die Nickspalte vom Text.

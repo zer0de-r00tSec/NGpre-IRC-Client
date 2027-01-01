@@ -1,0 +1,19 @@
+# Kopieren nach config/gateway.yaml. Alles ist optional, hier stehen die Standardwerte.
+listen:
+  host: 0.0.0.0
+  port: 7697            # Port im Container; nach außen regelt ihn docker-compose.yml
+
+tls:
+  cert: ""              # leer: eigenes Zertifikat wird beim ersten Start erzeugt
+  key: ""
+  names: [localhost]    # Namen im erzeugten Zertifikat
+
+auth:
+  remember_days: 30     # so lange gilt "angemeldet bleiben"
+  session_hours: 12     # ohne Haken: Anmeldung gilt höchstens so lange
+  max_failures: 5       # danach Sperre, die sich bei jedem weiteren Versuch verdoppelt
+  lock_seconds: 60
+
+history:
+  keep_days: 0          # 0 = unbegrenzt
+  max_lines_per_buffer: 0

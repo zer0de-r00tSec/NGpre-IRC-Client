@@ -1,0 +1,27 @@
+# Kopieren nach config/client.yaml oder alles in der App einstellen.
+identity:
+  nick: MeinNick
+  nick2: MeinNick_
+  nick3: MeinNick__
+  username: ngpre
+  realname: NGpre IRC Client
+
+networks:
+  - name: NGpre
+    servers: ["irc.ngp.re:+6697"]
+    channels: ["#NGPre.Talk"]           # mit Schlüssel: "#kanal,schluessel"
+    autoconnect: true
+
+  # Beispiel für einen BNC (ZNC: Passwort ist benutzer/netz:passwort)
+  # - name: MeinBNC
+  #   servers: ["bnc.example.org:+6697"]
+  #   login: pass          # none, pass, nickserv, sasl, sasl_external, scram-sha-256 ...
+  #   password: "..."      # wird beim Start verschlüsselt; "env:NAME" liest eine Variable
+  #   nick: AndererNick
+  #   commands: ["msg NickServ help"]
+  #   allow_invalid_cert: true   # nur für BNCs mit selbst erstelltem Zertifikat
+
+# Beliebige ZoiteChat-Einstellungen, wie bei /set
+core:
+  away_timeout: 60
+  net_auto_reconnect: true

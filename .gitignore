@@ -1,0 +1,7 @@
+__pycache__/
+.pytest_cache/
+.env
+/data/
+/keys/
+/config/gateway.yaml
+/config/client.yaml
