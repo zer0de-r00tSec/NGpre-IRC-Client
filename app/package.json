@@ -24,7 +24,8 @@
     "productName": "NGpre-IRC-Client",
     "files": [
       "src/**",
-      "build/icon.png"
+      "build/icon.png",
+      "build/icon.ico"
     ],
     "directories": {
       "output": "dist"
@@ -35,6 +36,7 @@
       "en-US"
     ],
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         "nsis",
         "portable"

@@ -229,7 +229,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1180, height: 760, ...bounds, minWidth: 640, minHeight: 400, show: false,
     title: 'NGpre-IRC-Client', backgroundColor: '#1e2126',
-    icon: path.join(here, '../build/icon.png'),
+    icon: path.join(here, `../build/icon.${process.platform === 'win32' ? 'ico' : 'png'}`),
     webPreferences: {
       preload: path.join(here, 'preload.cjs'),
       contextIsolation: true, sandbox: true, nodeIntegration: false,
