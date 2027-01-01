@@ -149,7 +149,7 @@ try {
     assert.equal(await page.inputValue('#input'), '');
     fs.mkdirSync(`${dir}/config/menus`);
     fs.writeFileSync(`${dir}/config/menus/50-meins.yaml`, 'menu: Meins\nwhere: [bar, nick]\nitems: [{label: Gruß, cmd: "hallo %s in %c"}]\n');
-    await page.click('#menubar >> text=Ansicht');
+    await page.click('#menubar >> text=Einstellungen');
     await page.click('.popup >> text=Menüs und Module neu laden');
     await page.click('#menubar >> text=Meins');
     await page.click('.popup >> text=Gruß');
@@ -173,7 +173,7 @@ try {
     await page.waitForSelector('.msg:has-text("User defined commands")');
     await page.click('#menubar >> text=Hilfe');
     await page.click('.popup >> text=Über');
-    await page.waitForSelector('dialog:has-text("App 0.4.2, Docker 0.4.2")');
+    await page.waitForSelector('dialog:has-text("App 0.4.3, Docker 0.4.3")');
     assert.ok(await page.evaluate(() => document.querySelector('.about img').naturalWidth > 0));
     await page.click('dialog >> text=Schließen');
     await page.click('.user:has-text("peer")', { button: 'right' });
@@ -186,7 +186,7 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForSelector('dialog', { state: 'hidden' });
     peer.write('PRIVMSG zero :\x01VERSION\x01\r\n');
-    await heard(/VERSION NGpre-IRC-Client 0\.4\.2/);
+    await heard(/VERSION NGpre-IRC-Client 0\.4\.3/);
     assert.equal(await page.inputValue('#input'), '');
   });
 
@@ -196,7 +196,14 @@ try {
     await page.click('#modes button:text-is("t")');
     await heard(/MODE #NGPre.Talk \+t/);
     await page.waitForSelector('#modes button.on:text-is("t")');
-    assert.equal((await page.$$eval('#modes button', (n) => n.map((x) => x.textContent))).join(''), 'ntmsiklCMNOPQrRTVzqu'.split('').filter((m) => 'kl imMnOPQRstVz'.includes(m)).join(''));
+    const modes = async () => (await page.$$eval('#modes button', (n) => n.map((x) => x.textContent))).join('');
+    assert.equal(await modes(), 'ntmsikl…');              // gängige, dazu gesetzte
+    await page.click('#modes >> text=…');
+    await page.click('.popup >> text=+M');
+    await page.waitForSelector('#modes button.on:text-is("M")');
+    assert.equal(await modes(), 'ntmsiklM…');
+    await page.click('#modes button:text-is("M")');
+    await page.waitForSelector('#modes button:text-is("M")', { state: 'detached' });
     await page.waitForSelector('#lag:not([hidden])');
     await page.click('#menubar >> text=Ansicht');
     await page.click('.popup >> text=Laganzeige');
@@ -228,18 +235,12 @@ try {
   await step('Module im eigenen Fenster', async () => {
     fs.writeFileSync(`${dir}/data/addons/probe.py`, "import hexchat\n__module_name__='Probe'\n__module_version__='1.0'\n__module_description__='Test'\n");
     await page.click('#menubar >> text=Bots');
-    await page.hover('#menubar >> text=Module');          // wechselt beim Darüberfahren
+    await page.hover('#menubar >> text=Einstellungen');          // wechselt beim Darüberfahren
     await page.waitForSelector('.popup >> text=Systeminfo');
     await page.click('.popup >> text=Module verwalten');
     await page.click('dialog tr:has-text("probe.py") >> text=Laden');
     await page.waitForSelector('dialog tr:has-text("Probe") >> text=Entladen');
-    await page.fill('dialog [placeholder^=Nick]', '#NGPre.Talk');
-    await page.fill('dialog [placeholder=Schlüssel]', 'geheim');
-    await page.click('dialog >> text=Schlüssel setzen');
-    await page.waitForSelector('dialog tr:has-text("#NGPre.Talk"):has-text("CBC")');
     await shot(page, '6-module');
-    await page.click('dialog tr:has-text("#NGPre.Talk") >> text=Löschen');
-    await page.waitForSelector('dialog >> text=Noch keine Schlüssel');
     await page.click('dialog tr:has-text("Probe") >> text=Entladen');
     await page.waitForSelector('dialog tr:has-text("probe.py") >> text=Laden');
     await page.click('dialog tr:has-text("Checksum") >> text=Entladen');
@@ -251,9 +252,6 @@ try {
     await page.waitForSelector('dialog tr:has-text("Hochgeladen") >> text=Entladen');
     await page.click('dialog >> text=Addon vom Rechner');
     await page.waitForSelector('dialog .error:has-text("gibt es schon") >> text=Ersetzen');
-    await page.click('dialog [aria-label="Auswahl öffnen"]');
-    await page.click('.drop >> text=peer');
-    assert.equal(await page.inputValue('dialog [placeholder^=Nick]'), 'peer');
     // Fenster an der Titelzeile verschieben
     const before = await page.locator('dialog').boundingBox();
     await page.mouse.move(before.x + 200, before.y + 15);
@@ -265,6 +263,24 @@ try {
     await page.click('dialog >> text=Schließen');
   });
 
+  await step('FiSH-Schlüssel im eigenen Fenster', async () => {
+    await page.click('#menubar >> text=Einstellungen');
+    await shot(page, '6-menue');
+    await page.click('.popup >> text=FiSH-Schlüssel');
+    await page.waitForSelector('dialog >> text=FiSH ist geladen');
+    await page.fill('dialog [placeholder^=Nick]', '#NGPre.Talk');
+    await page.fill('dialog [placeholder=Schlüssel]', 'geheim');
+    await page.click('dialog >> text=Schlüssel setzen');
+    await page.waitForSelector('dialog tr:has-text("#NGPre.Talk"):has-text("CBC")');
+    await shot(page, '6-fish');
+    await page.click('dialog tr:has-text("#NGPre.Talk") >> text=Löschen');
+    await page.waitForSelector('dialog >> text=Noch keine Schlüssel');
+    await page.click('dialog [aria-label="Auswahl öffnen"]');
+    await page.click('.drop >> text=peer');
+    assert.equal(await page.inputValue('dialog [placeholder^=Nick]'), 'peer');
+    await page.click('dialog >> text=Schließen');
+  });
+
   await step('Stil ändern, exportieren, zurücksetzen, importieren', async () => {
     fs.copyFileSync(path.join(root, 'app/build/icon.png'), `${dir}/bild.png`);
     await ui.app.evaluate(({ dialog }, d) => {
@@ -272,9 +288,12 @@ try {
       dialog.showOpenDialog = async (_, o) => ({ filePaths: [o.filters[0].name === 'Bilder' ? `${d}/bild.png` : `${d}/a.ngpre-stil`] });
     }, dir);
     const v = (name) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
-    const open = async () => { await page.click('#menubar >> text=Ansicht'); await page.click('.popup >> text=Schrift, Farben'); };
+    const open = async () => { await page.click('#menubar >> text=Einstellungen'); await page.click('.popup >> text=Farben, Schrift'); };
     const old = await v('--accent');
     await open();
+    const r = await page.locator('dialog').boundingBox();    // jedes Fenster startet in der Mitte
+    const [w, h] = await page.evaluate(() => [innerWidth, innerHeight]);
+    assert.ok(Math.abs(r.x + r.width / 2 - w / 2) < 2 && Math.abs(r.y + r.height / 2 - h / 2) < 2, JSON.stringify(r));
     await page.locator('dialog .swatches input').nth(6).fill('#ff00aa');
     await page.locator('dialog .combo input').first().fill('');
     await page.locator('dialog .combo button').first().click();
@@ -321,8 +340,8 @@ try {
     await page.click('dialog >> text=Speichern');
     await page.waitForSelector('dialog', { state: 'hidden' });
     assert.equal(await v('--accent'), old);
-    await page.click('#menubar >> text=NGpre');
-    await page.click('.popup >> text=Einstellungen');
+    await page.click('#menubar >> text=Einstellungen');
+    await page.click('.popup >> text=Allgemein');
     await shot(page, '9-einstellungen');
     await page.click('dialog >> text=Abbrechen');
     await page.click('#menubar >> text=NGpre');
@@ -366,8 +385,8 @@ try {
     await page.waitForSelector('#player >> text=Zweites Lied');
     await page.click('#player [title=Pause]');
     await page.waitForSelector('#player.paused [title=Weiter]');
-    await page.click('#menubar >> text=NGpre');
-    await page.click('.popup >> text=Einstellungen');
+    await page.click('#menubar >> text=Einstellungen');
+    await page.click('.popup >> text=Allgemein');
     await page.click('dialog >> text=Spotify: Player');
     await page.waitForSelector('dialog .hint:has-text("Gefunden (spotify): Anna, Bernd")');
     await page.fill('dialog details[open] label:has-text("Vorlage") input', '♫ {titel} ({dauer})');
@@ -381,8 +400,8 @@ try {
   });
 
   await step('Systeminfo', async () => {
-    await page.click('#menubar >> text=NGpre');
-    await page.click('.popup >> text=Einstellungen');
+    await page.click('#menubar >> text=Einstellungen');
+    await page.click('.popup >> text=Allgemein');
     await page.click('dialog >> text=Systeminfo …');
     await page.waitForSelector('dialog .sample:has-text("RAM"):has-text("seit")');
     await shot(page, '13-sysinfo');
@@ -399,7 +418,7 @@ try {
   await step('Erweiterung aus einem Paket', async () => {
     fs.writeFileSync(`${dir}/x.ngpre-paket`, JSON.stringify({ format: 'ngpre-paket', name: 'Probepaket', menus: { '60-p.yaml': 'menu: Paketmenü\nitems: [{label: a, cmd: "/a"}]' }, addons: { 'paket.py': "import hexchat\n__module_name__='Ausdempaket'\n__module_version__='1'\n__module_description__='x'\nprint('paket geladen')\n" } }));
     await ui.app.evaluate(({ dialog }, d) => { dialog.showOpenDialog = async () => ({ filePaths: [`${d}/x.ngpre-paket`] }); }, dir);
-    await page.click('#menubar >> text=NGpre');
+    await page.click('#menubar >> text=Einstellungen');
     await page.click('.popup >> text=Erweiterung installieren');
     await page.click('dialog >> text="Installieren"');
     await page.waitForSelector('#menubar >> text=Paketmenü');

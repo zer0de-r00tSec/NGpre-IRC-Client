@@ -331,18 +331,54 @@ export function look(config) {
   return done;
 }
 
-// ---------- Module ----------
-export async function modules(S, { run, scripts, nicks }) {
+const row = (...cells) => el('tr.plain', {}, cells.map((c) => el('td', {}, c)));
+/** Knöpfe, die einen Befehl schicken und danach den Inhalt neu zeichnen. */
+function tools(run, draw) {
+  const error = (ex) => { $('#dialog .error').textContent = ex.message; };
+  const button = (label, fn) => el('button', { type: 'button', onclick: fn }, label);
+  const act = (cmd) => async () => { await run(cmd); setTimeout(() => draw().catch(error), 400); };
+  return { error, button, act };
+}
+/** Zeigt ein Fenster, das sich bei Änderungen an den Modulen selbst neu zeichnet. */
+async function live(S, title, body, draw, error) {
+  S.modulesChanged = () => draw().catch(() => {});
+  const shown = dialog({ title, wide: true, okText: null, cancelText: 'Schließen', body });
+  await draw().catch(() => error(new Error('Dafür muss der Docker-Container auf 0.3 aktualisiert werden.')));
+  await shown;
+  S.modulesChanged = null;
+}
+
+export async function fish(S, { run, nicks }) {
   const body = el('div.stack');
   const target = text('', { placeholder: 'Nick oder #channel' });
   const key = text('', { type: 'password', placeholder: 'Schlüssel', autocomplete: 'off' });
   const mode = el('select', {}, ['CBC', 'ECB'].map((m) => el('option', { value: m.toLowerCase() }, m)));
   const targets = combo(target, nicks);
-  const error = (ex) => { $('#dialog .error').textContent = ex.message; };
-  const button = (label, fn) => el('button', { type: 'button', onclick: fn }, label);
-  const act = (cmd) => async () => { await run(cmd); setTimeout(() => draw().catch(error), 400); };
-  const row = (...cells) => el('tr.plain', {}, cells.map((c) => el('td', {}, c)));
+  const { error, button, act } = tools(run, () => draw());
   const need = (fn) => () => { if (target.value.trim() && !/\s/.test(target.value.trim())) fn(target.value.trim()); else error(new Error('Bitte einen Nick oder Channel eintragen.')); };
+  async function draw() {
+    const st = await req('modules');
+    const on = st.modules.some((m) => m.file === 'fishlim.so');
+    body.replaceChildren(
+      on ? el('p.hint', {}, 'FiSH ist geladen. Nachrichten an diese Ziele gehen verschlüsselt raus.')
+        : el('p', {}, el('b', {}, 'FiSH ist nicht geladen, alles geht unverschlüsselt raus. '), 'Laden kannst du es unter „Module verwalten …“.'),
+      st.fish.length ? el('table', {}, el('tbody', {}, st.fish.map((f) => row(f.target, f.mode, el('span.buttons.right', {}, button('Löschen', act(`/delkey ${f.target}`)))))))
+        : el('p.hint', {}, 'Noch keine Schlüssel gespeichert.'),
+      el('div.row', {}, targets, key, mode),
+      el('div.buttons', {}, button('Schlüssel setzen', need(async (t) => {
+        if (!key.value) { error(new Error('Bitte einen Schlüssel eintragen.')); return; }
+        await act(`/setkey ${t} ${mode.value}:${key.value}`)();
+        key.value = '';
+      })), button('Schlüssel tauschen', need((t) => act(`/keyx ${t} ${mode.value.toUpperCase()}`)()))),
+    );
+  }
+  await live(S, 'FiSH-Schlüssel', body, draw, error);
+}
+
+// ---------- Module ----------
+export async function modules(S, { run, scripts }) {
+  const body = el('div.stack');
+  const { error, button, act } = tools(run, () => draw());
   // Ohne diese Module fehlt mehr als eine Anzeige, darum zweimal klicken
   const RISK = { 'fishlim.so': 'Ohne FiSH geht alles unverschlüsselt raus. Entladen?', 'python.so': 'Python-Addons enden mit. Entladen?', 'lua.so': 'Lua-Addons enden mit. Entladen?' };
   const off = (m) => button('Entladen', (e) => {
@@ -379,25 +415,9 @@ export async function modules(S, { run, scripts, nicks }) {
         : el('p.hint', {}, 'Keine weiteren Addons gefunden (data/addons).'),
       el('div.buttons', {}, button('Addon vom Rechner hinzufügen …', add)),
       ...(menu.length ? [el('h3', {}, 'Befehle der Module'), el('div.buttons', {}, menu.map((m) => button(m.label, () => { $('#dialog').close(); m.run(); })))] : []),
-      el('h3', {}, 'FiSH-Schlüssel'),
-      st.fish.length ? el('table', {}, el('tbody', {}, st.fish.map((f) => row(f.target, f.mode, el('span.buttons.right', {}, button('Löschen', act(`/delkey ${f.target}`)))))))
-        : el('p.hint', {}, 'Noch keine Schlüssel gespeichert.'),
-      el('div.row', {}, targets, key, mode),
-      el('div.buttons', {}, button('Schlüssel setzen', need(async (t) => {
-        if (!key.value) { error(new Error('Bitte einen Schlüssel eintragen.')); return; }
-        await act(`/setkey ${t} ${mode.value}:${key.value}`)();
-        key.value = '';
-      })), button('Schlüssel tauschen', need((t) => act(`/keyx ${t} ${mode.value.toUpperCase()}`)()))),
     );
   }
-  S.modulesChanged = () => draw().catch(() => {});
-  const shown = dialog({
-    title: 'Module', wide: true, okText: null, cancelText: 'Schließen',
-    body,
-  });
-  await draw().catch(() => error(new Error('Dafür muss der Docker-Container auf 0.3 aktualisiert werden.')));
-  await shown;
-  S.modulesChanged = null;
+  await live(S, 'Module', body, draw, error);
 }
 
 // ---------- Systeminfo ----------

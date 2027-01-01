@@ -29,8 +29,8 @@ Textzeile und die Stelle ist markiert. Befehle aus der Menüleiste stehen erst i
 
 ## Aussehen
 
-Unter **NGpre > Einstellungen** stehen Schriftart, Laganzeige, Nickliste, Channelmodi und der eigene Nick. **Farben und
-Hintergrund** ändert jede Farbe mit Vorschau und setzt ein Hintergrundbild: ganz zeigen, füllen, strecken oder kacheln, dazu
+Unter **Einstellungen > Allgemein** stehen Schriftart, Laganzeige, Nickliste, Channelmodi und der eigene Nick. **Farben, Schrift
+und Hintergrund** ändert jede Farbe mit Vorschau und setzt ein Hintergrundbild: ganz zeigen, füllen, strecken oder kacheln, dazu
 Größe und Position. Der Stil gilt für das Gerät und lässt sich als `.ngpre-stil` exportieren und importieren.
 
 ## Spotify

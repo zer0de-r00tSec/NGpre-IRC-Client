@@ -39,6 +39,8 @@ class EchoIrcd:
             pass
         with self.lock:
             self.users.pop(me["nick"].lower(), None)
+            for members in self.chans.values():
+                members[:] = [m for m in members if m is not me]
 
     @staticmethod
     def send(user, line):

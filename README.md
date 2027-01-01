@@ -68,8 +68,8 @@ Textzeile und die Stelle ist markiert. Befehle aus der Menüleiste stehen erst i
 
 ### Aussehen
 
-Unter **NGpre > Einstellungen** stehen Schriftart, Laganzeige, Nickliste, Channelmodi und der eigene Nick. **Farben und
-Hintergrund** ändert jede Farbe mit Vorschau und setzt ein Hintergrundbild: ganz zeigen, füllen, strecken oder kacheln, dazu
+Unter **Einstellungen > Allgemein** stehen Schriftart, Laganzeige, Nickliste, Channelmodi und der eigene Nick. **Farben, Schrift
+und Hintergrund** ändert jede Farbe mit Vorschau und setzt ein Hintergrundbild: ganz zeigen, füllen, strecken oder kacheln, dazu
 Größe und Position. Der Stil gilt für das Gerät und lässt sich als `.ngpre-stil` exportieren und importieren.
 
 ### Spotify
@@ -102,7 +102,7 @@ Vorhandene HexChat-Skripte mit `import hexchat` laufen ohne Änderung weiter.
 
 Jede Datei in `config/menus/` ergänzt die Menüs der App. Heißt sie wie eine
 [mitgelieferte](gateway/ngpre_gateway/menus), ersetzt sie diese; eine leere Datei schaltet sie ab. Nach dem Ändern in der
-App **Ansicht > Menüs und Module neu laden** wählen, ein Neustart ist nicht nötig.
+App **Einstellungen > Menüs und Module neu laden** wählen, ein Neustart ist nicht nötig.
 
 ```yaml
 menu: Bots                  # neues Menü, oder ein vorhandenes ergänzen

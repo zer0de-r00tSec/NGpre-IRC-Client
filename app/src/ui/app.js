@@ -573,6 +573,7 @@ const MODES = {
   K: 'Kein /knock', L: 'Umleitung, wenn voll', M: 'Schreiben nur mit Registrierung oder Voice', N: 'Keine Nickwechsel', O: 'Nur IRC-Operatoren', P: 'Dauerhaft', Q: 'Keine Kicks', r: 'Registriert', R: 'Betreten nur mit Registrierung',
   S: 'Farben entfernen', T: 'Keine Notices', V: 'Keine Einladungen', z: 'Nur mit TLS', Z: 'Alle nutzen TLS',
 };
+const COMMON = 'ntmsipkl';            // immer zu sehen, andere nur wenn gesetzt
 const FIXED = 'drZ';                 // setzt nur der Server
 /** Alle Modi, die der Server kennt, als [Buchstabe, Art]; Art B braucht immer einen Wert, C nur beim Setzen. */
 function knownModes(srv, on) {
@@ -593,13 +594,19 @@ function drawModes(b, srv) {
   const key = JSON.stringify([b.id, op, [...on], all]);
   if (bar.key === key) return;
   bar.key = key;
-  bar.replaceChildren(el('span.hint', {}, 'Modi'), ...all.map(([m, kind]) => {
+  const shown = ([m]) => on.has(m) || COMMON.includes(m);
+  const rest = all.filter((mode) => !shown(mode) && !FIXED.includes(mode[0]));
+  const more = el('button', {
+    type: 'button', title: 'Weitere Modi setzen', 'aria-haspopup': 'menu',
+    onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu(rest.map(([m, kind]) => ({ label: `+${m}  ${MODES[m] || 'Eigener Modus des Servers'}`, run: () => setMode(b, m, true, kind) })), r.left, r.bottom); },
+  }, '…');
+  bar.replaceChildren(el('span.hint', {}, 'Modi'), ...all.filter(shown).map(([m, kind]) => {
     const fixed = FIXED.includes(m);
     return el(`button${on.has(m) ? '.on' : ''}`, {
       type: 'button', disabled: !op || fixed, title: `+${m}: ${MODES[m] || 'Eigener Modus des Servers'}${fixed ? ' (setzt der Server)' : op ? '' : ' (ändern nur als Op)'}`, 'aria-pressed': String(on.has(m)),
       onclick: () => setMode(b, m, !on.has(m), kind),
     }, m);
-  }));
+  }), ...(op && rest.length ? [more] : []));
 }
 async function setMode(b, m, on, kind) {
   let value = '';
@@ -815,8 +822,6 @@ function toggle(key) { ask('config.set', { ui: { ...S.config.ui, [key]: !S.ui[ke
 const MENUBAR = [
   ['NGpre', () => [
     { label: 'Netze', hint: 'Strg+S', run: showNetworks },
-    { label: 'Einstellungen', run: () => D.settings(S.config, spans, sysinfoSettings) },
-    { label: 'Erweiterung installieren …', help: 'Menüs und Module aus einer .ngpre-paket-Datei', run: install },
     '-',
     { label: 'Docker-Passwort ändern', run: D.password },
     { label: 'Abmelden', run: () => api.call('logout', {}) },
@@ -828,8 +833,6 @@ const MENUBAR = [
     { label: 'Laganzeige', check: S.ui.lag !== 'off', run: () => ask('config.set', { ui: { ...S.config.ui, lag: S.ui.lag === 'off' ? 'both' : 'off' } }) },
     { label: 'Spotify-Player', check: S.ui.player, run: () => toggle('player') },
     { label: 'Uhrzeit', check: S.ui.times, run: () => toggle('times') },
-    '-', { label: 'Schrift, Farben und Hintergrund', run: () => D.look(S.config) },
-    { label: 'Menüs und Module neu laden', help: 'Liest die Menüdateien neu und lädt neue Module aus data/addons', run: () => ask('menus.reload', { buffer: S.active }) },
     '-', { label: 'Im Verlauf suchen', hint: 'Strg+F', run: () => openSearch() },
     { label: 'Alte Verläufe', run: () => D.archive(S.buffers, select) }, { label: 'DCC', run: () => D.dccs(S.dccs) }]],
   ['Server', () => [
@@ -839,9 +842,17 @@ const MENUBAR = [
     }), '-', { label: 'Netze bearbeiten', run: showNetworks }]],
   ['Channel', () => cmds('channel')],
   ['Nutzer', () => [...cmds('self'), '-', { label: 'Systeminfo', hint: '/sysinfo', run: () => sysinfo('') }, { label: 'Spotify', items: SPOTIFY.map(([label, cmd]) => ({ label, hint: cmd, run: () => fire(cmd) })) }]],
-  ['Module', () => {
+  ['Einstellungen', () => {
     const own = scriptMenu((m) => !isNickMenu(m));
-    return [{ label: 'Module verwalten …', run: showModules }, ...(own.length ? ['-', ...own] : [])];
+    return [
+      { label: 'Allgemein …', run: () => D.settings(S.config, spans, sysinfoSettings) },
+      { label: 'Farben, Schrift und Hintergrund …', run: () => D.look(S.config) },
+      { label: 'FiSH-Schlüssel …', run: () => D.fish(S, { run: (text) => send(text), nicks: allNicks }) },
+      { label: 'Systeminfo …', run: sysinfoSettings },
+      '-', { label: 'Module verwalten …', run: showModules },
+      { label: 'Erweiterung installieren …', help: 'Menüs und Module aus einer .ngpre-paket-Datei', run: install },
+      { label: 'Menüs und Module neu laden', help: 'Liest die Menüdateien neu und lädt neue Module aus data/addons', run: () => ask('menus.reload', { buffer: S.active }) },
+      ...(own.length ? ['-', { title: 'Befehle der Module' }, ...own] : [])];
   }],
   ['Hilfe', () => [
     { label: 'Alle Befehle anzeigen', hint: '/help', help: 'Nur du siehst die Ausgabe', run: () => send('/help') },
@@ -849,9 +860,8 @@ const MENUBAR = [
     { label: 'Projektseite', run: () => api.call('link', { url: 'https://github.com/zer0de-r00tSec/NGpre-IRC-Client' }) },
     { label: 'Über', run: about }]],
 ];
-const showModules = () => D.modules(S, {
-  run: (text) => send(text), scripts: () => scriptMenu((m) => !isNickMenu(m)), nicks: () => [...new Set([...S.users.values()].flatMap((u) => [...u.keys()]))],
-});
+const allNicks = () => [...new Set([...S.users.values()].flatMap((u) => [...u.keys()]))];
+const showModules = () => D.modules(S, { run: (text) => send(text), scripts: () => scriptMenu((m) => !isNickMenu(m)) });
 const about = () => dialog({
   title: 'NGpre-IRC-Client', okText: null, cancelText: 'Schließen',
   // Das Bild ist app/build/icon.png, dieselbe Datei wie für die Programme
@@ -866,7 +876,7 @@ function drawMenubar() {
   for (const m of yaml('bar')) extra.set(m.menu, [...(extra.get(m.menu) || []), ...m.items]);
   const own = [...extra.keys()].filter((name) => !MENUBAR.some(([label]) => label === name));
   const all = MENUBAR.map(([label, items]) => [label, extra.has(label) ? () => [...items(), '-', ...put(extra.get(label))] : items]);
-  all.splice(-2, 0, ...own.map((name) => [name, () => put(extra.get(name))]));   // vor Module und Hilfe
+  all.splice(-2, 0, ...own.map((name) => [name, () => put(extra.get(name))]));   // vor Einstellungen und Hilfe
   $('#menubar').replaceChildren(...all.map(([label, items]) => {
     const show = (e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu(items(), r.left, r.bottom, { by: e.currentTarget }); };
     return el('button', {

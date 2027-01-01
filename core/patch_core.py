@@ -119,6 +119,13 @@ static int handle_fishlim(char *word[], char *word_eol[], void *userdata) {
             f'(void) ver;\n\t\tout = g_strdup ("{name}");')
     replace(src / "src/common/zoitechat.c", "CMD echo ZoiteChat %v %m", f"CMD echo {name} %m")
     replace(src / "src/common/text.c", 'CA_PROP_APPLICATION_NAME, "ZoiteChat"', 'CA_PROP_APPLICATION_NAME, "NGpre-IRC-Client"')
+    # on exit every plugin says goodbye, and after a restart that line looks as if FiSH were off
+    plugin = src / "src/common/plugin.c"
+    replace(plugin, "plugin_kill_all (void)\n{\n\tGSList *list, *next;\n\tzoitechat_plugin *pl;\n",
+            "plugin_kill_all (void)\n{\n\tGSList *list, *next;\n\tzoitechat_plugin *pl;\n\n\tplugins_quiet = TRUE;\n")
+    replace(plugin, "void\nplugin_kill_all (void)", "static gboolean plugins_quiet = FALSE;\n\nvoid\nplugin_kill_all (void)")
+    replace(plugin, "zoitechat_print (zoitechat_plugin *ph, const char *text)\n{\n",
+            "zoitechat_print (zoitechat_plugin *ph, const char *text)\n{\n\tif (plugins_quiet)\n\t\treturn;\n")
     # the message of the day keeps its own colours instead of being blue from end to end
     replace(src / "src/common/textevents.in", "XP_TE_MOTD\npevt_servertext_help\n%C02*%O$t%C02$1%O\n",
             "XP_TE_MOTD\npevt_servertext_help\n%C02*%O$t$1\n")

@@ -29,11 +29,14 @@ def pair(tmp_path_factory):
         env = {**os.environ, "NGPRE_CONFIG": str(d / "config"), "NGPRE_DATA": str(d / "data"), "NGPRE_KEYS": str(d / "keys"),
                "NGPRE_PASSWORD": PASSWORD, "SSL_CERT_FILE": str(top / "irc.pem"),
                "PYTHONPATH": str(Path(__file__).resolve().parent.parent / "gateway")}
-        procs.append(subprocess.Popen([sys.executable, "-m", "ngpre_gateway"], env=env,
-                                      stdout=(d / "log").open("w"), stderr=subprocess.STDOUT))
-        wait_port(port)
+        def start(env=env, log=d / "log", port=port):
+            procs.append(subprocess.Popen([sys.executable, "-m", "ngpre_gateway"], env=env,
+                                          stdout=log.open("a"), stderr=subprocess.STDOUT))
+            wait_port(port)
+            return procs[-1]
+        proc = start()
         app = App(port, password=PASSWORD)
-        app.port = port
+        app.port, app.proc, app.start = port, proc, start
         if not any(b["name"] == "#lobby" for b in app.state["open"]):
             app.wait(lambda e: e["ev"] == "buffer.open" and e["name"] == "#lobby")
         apps.append(app)
@@ -91,7 +94,7 @@ def test_user_list_modes_lag_name_and_modules(pair):
     users = {u["nick"]: u["prefix"] for u in anna.ask("users", buffer=lobby)["users"]}
     assert users == {"anna": "@", "bernd": ""}
     anna.ask("input", buffer=lobby, text="/sysinfo client")
-    assert "NGpre-IRC-Client 0.4.2" in anna.line("Client")["text"]
+    assert "NGpre-IRC-Client 0.4.3" in anna.line("Client")["text"]
     anna.ask("input", buffer=lobby, text="/setkey #extra cbc:geheim")
     anna.line("Stored key for #extra")
     state = anna.ask("modules")
@@ -140,6 +143,31 @@ def test_package_scripts_run_without_a_load_command(pair):
             assert time.time() < end, "script is not running"
             anna.ask("input", buffer=lobby, text="/pakettest")
             time.sleep(.3)
+
+
+def test_restart_is_quiet_and_keeps_fish(pair):
+    anna, bernd, ircd = pair
+    for app in (anna, bernd):
+        app.ask("input", buffer=app.buffer("#lobby"), text="/setkey #lobby cbc:geheim")
+    def goodbyes(app):
+        windows = {b["buffer"] for b in app.state["open"] + [e for e in app.seen if e["ev"] == "buffer.open"]}
+        return sum("plugin unloaded" in t for b in windows for t in texts(app, b, 0))
+    before = goodbyes(anna)
+    anna.proc.terminate()
+    anna.proc.wait(15)
+    anna.proc = anna.start()
+    again = App(anna.port, password=PASSWORD)
+    if not any(b["name"] == "#lobby" for b in again.state["open"]):
+        again.wait(lambda e: e["ev"] == "buffer.open" and e["name"] == "#lobby")
+    time.sleep(2)                 # until anna is back in the channel
+    again.ask("input", buffer=again.buffer("#lobby"), text="nach dem neustart")
+    bernd.line("nach dem neustart")
+    assert "fishlim.so" in {m["file"] for m in again.ask("modules")["modules"]}
+    assert not any("nach dem neustart" in line for _, line in ircd.log)
+    assert goodbyes(again) == before          # no "FiSHLiM plugin unloaded" from the exit
+    for app in (again, bernd):
+        app.ask("input", buffer=app.buffer("#lobby"), text="/delkey #lobby")
+    anna.__dict__.update(again.__dict__ | {"start": anna.start, "proc": anna.proc, "port": anna.port})
 
 
 def test_each_network_disconnects_alone(pair):
