@@ -3,6 +3,12 @@
 TLS 1.3 auf Port 7697, darin ein JSON-Objekt pro Zeile (UTF-8, `\n`). Die App merkt sich beim ersten Verbinden den
 SHA-256-Fingerabdruck des Zertifikats und warnt, wenn er sich ändert.
 
+## Web-App
+
+Auf Port 7698 (ab Werk aus) laufen dieselben Objekte als Textnachrichten über `wss://.../ws`. Statt der ersten Zeile meldet
+`POST /login` mit `{"password":"...","remember":true}` an und setzt das Cookie `__Host-ngpre`. `GET /session` sagt, ob es noch
+gilt. `Origin` muss zur eigenen Adresse passen.
+
 ## Anmeldung
 
 Die erste Zeile muss innerhalb von 15 Sekunden kommen, alles andere beendet die Verbindung ohne Antwort.

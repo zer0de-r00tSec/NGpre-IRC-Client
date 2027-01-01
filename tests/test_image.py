@@ -5,8 +5,10 @@ NGPRE_IMAGE=ngpre-irc-client pytest tests/test_image.py
 import os
 import re
 import shlex
+import ssl
 import subprocess
 import time
+import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -37,7 +39,7 @@ def unraid():
 
 @pytest.mark.parametrize("options, owner", [(COMPOSE, 1000), (unraid(), 99)], ids=["compose", "unraid"])
 def test_image(tmp_path, options, owner):
-    irc, plain, port = free_port(), free_port(), free_port()
+    irc, plain, port, web = free_port(), free_port(), free_port(), free_port()
     ensure_certificate(tmp_path / "irc.pem", tmp_path / "irc.key", ["localhost"])
     (tmp_path / "ngircd.conf").write_text(
         f"[Global]\nName=irc.test.local\nInfo=Test\nPassword={NET_SECRET}\nListen=127.0.0.1\nPorts={plain}\n"
@@ -50,7 +52,7 @@ def test_image(tmp_path, options, owner):
         "import zoitechat\n__module_name__='hi'\n__module_version__='1'\n__module_description__='t'\n"
         "zoitechat.prnt('python laeuft')\n")
     (tmp_path / "data/addons/hi.lua").write_text("zoitechat.register('luahi','1','t')\nprint('lua laeuft')\n")
-    (tmp_path / "config/gateway.yaml").write_text(f"listen: {{host: 127.0.0.1, port: {port}}}\n")
+    (tmp_path / "config/gateway.yaml").write_text(f"listen: {{host: 127.0.0.1, port: {port}}}\nweb: {{port: {web}}}\n")
     (tmp_path / "config/client.yaml").write_text(yaml.safe_dump({"identity": {"nick": "tester"}, "networks": [{
         "name": "Test", "servers": [f"localhost:+{irc}"], "channels": ["#lobby"], "autoconnect": True,
         "login": "pass", "password": NET_SECRET, "allow_invalid_cert": True}]}))
@@ -60,9 +62,13 @@ def test_image(tmp_path, options, owner):
     name = f"ngpre-test-{port}"
     try:
         wait_port(irc)
-        docker("run", "-d", "--name", name, "--network", "host", *options,
+        docker("run", "-d", "--name", name, "--network", "host", *options, "-e", "NGPRE_WEB=1",
                *(a for n in ("config", "data", "keys") for a in ("-v", f"{tmp_path / n}:/{n}")), IMAGE)
         wait_port(port)
+        wait_port(web)
+        tls = ssl.create_default_context(cadata=ssl.get_server_certificate(("127.0.0.1", web)))
+        page = urllib.request.urlopen(f"https://localhost:{web}/", context=tls).read()
+        assert b"/web/bridge.js" in page
         time.sleep(1)
         password = re.search(r"Passwort für die App: (\S+)", docker("logs", name).stdout)[1]
         app = App(port, password=password)

@@ -1,4 +1,4 @@
-"""The app's side: one JSON object per line over TLS 1.3. There is no HTTP and no web page."""
+"""The app's side: one JSON object per line over TLS 1.3. There is no HTTP on this port; web.py has its own."""
 from __future__ import annotations
 
 import asyncio
@@ -112,6 +112,9 @@ class Client:
             return
         self.writer.write(data)
 
+    def close(self) -> None:
+        self.writer.close()
+
 
 class Gateway:
     def __init__(self, store: Store, auth: Auth):
@@ -164,9 +167,12 @@ class Gateway:
             return None
         reply({"ev": "auth.ok", "protocol": PROTOCOL, **ok})
         client = Client(writer, ok["token"])
+        self.join(client)
+        return client
+
+    def join(self, client: Client) -> None:
         client.send(self.state())
         self.clients.add(client)                    # no await since state(): nothing gets lost
-        return client
 
     def state(self) -> dict[str, Any]:
         return {"ev": "state", "gateway": __version__, "buffers": self.store.buffers(), "config": self.core.config.public(),
@@ -177,25 +183,31 @@ class Gateway:
 
     async def _serve(self, client: Client, reader: asyncio.StreamReader) -> None:
         while line := await reader.readline():
-            if not self.auth.valid(client.token):
-                client.send({"ev": "logout"})
+            if not await self.answer(client, line):
                 return
-            msg = {}
-            try:
-                msg = json.loads(line)
-                if not isinstance(msg, dict):
-                    raise Refused("Objekt erwartet")
-                result = await self._op(client, msg)
-                if result is not None or "id" in msg:
-                    client.send({"ev": "reply", "re": msg.get("id"), "ok": True, **(result or {})})
-            except (Refused, ConfigError) as exc:
-                client.send({"ev": "reply", "re": msg.get("id"), "ok": False, "text": str(exc)})
-            except (KeyError, TypeError, ValueError, OverflowError):
-                re = msg.get("id") if isinstance(msg, dict) else None
-                client.send({"ev": "reply", "re": re, "ok": False, "text": "Ungültige Anfrage"})
             await client.writer.drain()
             if client.writer.is_closing():
                 return
+
+    async def answer(self, client: Client, line: bytes | str) -> bool:
+        """Runs one request. False: the login is over."""
+        if not self.auth.valid(client.token):
+            client.send({"ev": "logout"})
+            return False
+        msg = {}
+        try:
+            msg = json.loads(line)
+            if not isinstance(msg, dict):
+                raise Refused("Objekt erwartet")
+            result = await self._op(client, msg)
+            if result is not None or "id" in msg:
+                client.send({"ev": "reply", "re": msg.get("id"), "ok": True, **(result or {})})
+        except (Refused, ConfigError) as exc:
+            client.send({"ev": "reply", "re": msg.get("id"), "ok": False, "text": str(exc)})
+        except (KeyError, TypeError, ValueError, OverflowError):
+            re = msg.get("id") if isinstance(msg, dict) else None
+            client.send({"ev": "reply", "re": re, "ok": False, "text": "Ungültige Anfrage"})
+        return True
 
     def _sid(self, msg: dict[str, Any]) -> int:
         sid = self.core.sid_for(int(msg["buffer"]))
@@ -294,7 +306,7 @@ class Gateway:
             else:
                 self.auth.logout(client.token)
                 client.send({"ev": "logout"})
-                client.writer.close()
+                client.close()
         elif op != "ping":
             raise Refused("Unbekannter Befehl")
         return None
@@ -303,4 +315,4 @@ class Gateway:
         self.auth.logout(None)
         for other in list(self.clients):
             other.send({"ev": "logout"})
-            other.writer.close()
+            other.close()

@@ -14,6 +14,11 @@ auth:
   max_failures: 5       # danach Sperre, die sich bei jedem weiteren Versuch verdoppelt
   lock_seconds: 60
 
+web:                    # Web-App fürs Handy, siehe README "Handy"
+  enabled: false        # true öffnet einen zweiten Port mit HTTPS. Geht auch mit der Variable NGPRE_WEB=1
+  port: 7698
+  trusted_proxies: []   # Adressen deines Reverse-Proxys, z. B. [172.17.0.1]: nur ihnen wird X-Forwarded-For geglaubt
+
 history:
   keep_days: 0          # 0 = unbegrenzt
   max_lines_per_buffer: 0
