@@ -1,4 +1,4 @@
-import { $, closeMenus, dialog, el, menuOpen, openMenu } from './dom.js';
+import { $, closeMenus, dialog, el, menuOpen, openMenu, TOUCH } from './dom.js';
 import * as D from './dialogs.js';
 import { complete, links, parse, sortUsers, strip, time } from './format.js';
 import { botItems, entries, COMMANDS, SLASH, words } from './menus.js';
@@ -68,6 +68,8 @@ login.addEventListener('submit', async (e) => {
 
 // ---------- Zustand vom Docker ----------
 function applyState(st) {
+  const typed = active() && input.value;      // nach einer Unterbrechung soll Getipptes noch da sein
+  const typedIn = S.active;
   S.buffers = new Map(st.buffers.map((b) => [b.id, { ...b, open: false, level: b.highlights ? 3 : b.unread ? 2 : 0 }]));
   S.servers = new Map(st.servers.map((s) => [s.srv, s]));
   S.users.clear();
@@ -87,6 +89,7 @@ function applyState(st) {
     .sort((a, b) => (b.kind === 'channel') - (a.kind === 'channel'))[0];
   S.back = last && !last.open ? last.id : 0;     // dorthin zurück, sobald es wieder offen ist
   S.active = 0;
+  if (typed && S.buffers.has(typedIn)) S.buffers.get(typedIn).draft = typed;
   drawTree();
   if (pick) select(pick.id);
   st.asks.forEach(queueAsk);
@@ -389,7 +392,7 @@ async function select(id, around = 0) {
     log.scrollTop = log.scrollHeight;
   }
   onScroll();
-  input.focus();
+  if (!TOUCH) input.focus();       // am Handy ginge sonst bei jedem Wechsel die Tastatur auf
 }
 
 function flushLive() {

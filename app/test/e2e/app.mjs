@@ -173,8 +173,8 @@ try {
     await page.waitForSelector('.msg:has-text("User defined commands")');
     await page.click('#menubar >> text=Hilfe');
     await page.click('.popup >> text=Über');
-    await page.waitForSelector('dialog:has-text("App 0.4.4, Docker 0.4.4")');
-    assert.ok(await page.evaluate(() => document.querySelector('.about img').naturalWidth > 0));
+    await page.waitForSelector('dialog:has-text("App 0.5.0, Docker 0.5.0")');
+    await page.waitForFunction(() => document.querySelector('.about img').naturalWidth > 0);
     await page.click('dialog >> text=Schließen');
     await page.click('.user:has-text("peer")', { button: 'right' });
     await page.click('.popup >> text=FiSH-Schlüssel tauschen');
@@ -186,7 +186,7 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForSelector('dialog', { state: 'hidden' });
     peer.write('PRIVMSG zero :\x01VERSION\x01\r\n');
-    await heard(/VERSION NGpre-IRC-Client 0\.4\.4/);
+    await heard(/VERSION NGpre-IRC-Client 0\.5\.0/);
     assert.equal(await page.inputValue('#input'), '');
   });
 

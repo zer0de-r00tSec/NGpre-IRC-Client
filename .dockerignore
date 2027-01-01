@@ -2,3 +2,7 @@
 !core
 !gateway
 **/__pycache__
+!app/src
+!app/build/icon.png
+!web
+web/test

@@ -7,3 +7,6 @@ __pycache__/
 /config/client.yaml
 /app/node_modules/
 /app/dist/
+/android/dist/
+/android/*.keystore
+*.keystore

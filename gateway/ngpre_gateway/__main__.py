@@ -17,6 +17,7 @@ from .core import Core
 from .crypto import Vault, ensure_certificate, fingerprint, hash_password
 from .server import CLIENT_LINE, Auth, Gateway
 from .store import Store
+from .web import start_web
 
 log = logging.getLogger("ngpre")
 
@@ -121,6 +122,8 @@ async def run() -> None:
     log.info("Bereit auf Port %s (nur TLS 1.3)", cfg["listen"]["port"])
     log.info("Fingerabdruck des Zertifikats: %s", fingerprint(cert))
 
+    web = await start_web(gateway, cfg, cert, key) if cfg["web"]["enabled"] else None
+
     async def housekeeping() -> None:
         tick = 0
         while True:
@@ -138,10 +141,12 @@ async def run() -> None:
     stopper = asyncio.create_task(stop.wait())
     done, _ = await asyncio.wait({core_task, keeper, stopper}, return_when=asyncio.FIRST_COMPLETED)
     server.close()
+    if web:
+        await web.cleanup()
     await core.stop()
     await asyncio.wait({core_task}, timeout=8)
     for client in list(gateway.clients):
-        client.writer.close()
+        client.close()
     keeper.cancel()
     store.close()
     for task in done - {stopper}:

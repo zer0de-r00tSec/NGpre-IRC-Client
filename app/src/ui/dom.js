@@ -1,6 +1,8 @@
 // Kleine Helfer: Elemente, Menüs, Dialoge.
 
 export const $ = (sel, root = document) => root.querySelector(sel);
+/** Bedienung mit dem Finger: nichts von selbst fokussieren, sonst springt die Tastatur auf. */
+export const TOUCH = matchMedia('(pointer: coarse)').matches;
 
 /** el('div.klasse', {title: '...'}, kind, kind...) - Text wird immer als Text eingefügt. */
 export function el(spec, props = {}, ...kids) {
@@ -105,7 +107,7 @@ export function dialog({ title, body, ok, okText = 'Speichern', cancelText = 'Ab
     box.returnValue = '';
     box.onclose = () => { resolve(box.returnValue === 'ok'); };
     box.showModal();
-    $('.body input, .body select, .body textarea', box)?.focus();
+    if (TOUCH) { const head = $('h2', form); head.tabIndex = -1; head.focus(); } else $('.body input, .body select, .body textarea', box)?.focus();
   });
 }
 

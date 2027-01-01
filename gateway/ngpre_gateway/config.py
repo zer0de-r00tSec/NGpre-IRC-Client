@@ -5,6 +5,8 @@ client.yaml   identity, networks, core and app settings; written by the app
 """
 from __future__ import annotations
 
+import ipaddress
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -20,6 +22,7 @@ GATEWAY_DEFAULTS: dict[str, Any] = {
     "listen": {"host": "0.0.0.0", "port": 7697},
     "tls": {"cert": "", "key": "", "names": ["localhost"]},
     "auth": {"remember_days": 30, "session_hours": 12, "max_failures": 5, "lock_seconds": 60},
+    "web": {"enabled": False, "port": 7698, "trusted_proxies": []},
     "history": {"keep_days": 0, "max_lines_per_buffer": 0},
 }
 
@@ -147,6 +150,15 @@ def load_gateway(path: Path) -> dict[str, Any]:
             if type(value) is not type(defaults[key]):
                 raise ConfigError(f"gateway.yaml: {section}.{key} hat den falschen Typ")
         merged[section] = {**defaults, **given}
+    for proxy in merged["web"]["trusted_proxies"]:
+        try:
+            ipaddress.ip_network(str(proxy), strict=False)
+        except ValueError:
+            raise ConfigError(f"gateway.yaml: web.trusted_proxies: '{proxy}' ist keine Adresse") from None
+    if (wanted := os.environ.get("NGPRE_WEB", "").strip().lower()) in ("1", "true", "yes", "on", "ja"):
+        merged["web"]["enabled"] = True
+    elif wanted in ("0", "false", "no", "off", "nein"):
+        merged["web"]["enabled"] = False
     if unknown := set(raw) - set(GATEWAY_DEFAULTS):
         raise ConfigError(f"gateway.yaml: unbekannt: {', '.join(sorted(map(str, unknown)))}")
     return merged

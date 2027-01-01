@@ -1,4 +1,4 @@
-# Baut die App für Windows, Linux und macOS. Von Hand unter "Actions" starten oder mit einem Tag wie v0.1.0.
+# Baut die App für Windows, Linux, macOS und Android. Von Hand unter "Actions" starten oder mit einem Tag wie v0.1.0.
 # Bei einem Tag landen die Dateien zusätzlich in einem Release-Entwurf.
 name: App bauen
 on:
@@ -34,9 +34,28 @@ jobs:
           path: |
             app/dist/NGpre-IRC-*
             !app/dist/*.blockmap
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends aapt dalvik-exchange zipalign apksigner zip curl
+      # Ohne die beiden Secrets entsteht jedes Mal ein neuer Schlüssel, und Android nimmt das Update erst nach dem Deinstallieren an
+      - run: |
+          if [ -n "$KEYSTORE" ]; then
+            printf %s "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/app.keystore"
+            export NGPRE_KEYSTORE="$RUNNER_TEMP/app.keystore"
+          fi
+          android/build.sh
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          NGPRE_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-android
+          path: android/dist/*.apk
   release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: build
+    needs: [build, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write

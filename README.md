@@ -86,6 +86,40 @@ wählst du eine andere Quelle.
 aussieht und ob es um deinen Rechner oder den Docker-Server geht, stellst du unter **Einstellungen > Systeminfo** ein. Rechnername,
 Adressen und Seriennummern sind nie dabei.
 
+## Handy
+
+Der Docker liefert auf Wunsch dieselbe Oberfläche als Web-App, ausgelegt aufs Querformat. Sie ist ab Werk aus.
+
+1. `NGPRE_WEB=1` setzen (Unraid: **Web-App fürs Handy** auf `1`) oder in `config/gateway.yaml` `web: {enabled: true}`. Der Docker
+   antwortet dann zusätzlich auf Port 7698, nur per HTTPS.
+2. Das Handy muss dem Zertifikat vertrauen. Am einfachsten geht das mit einer eigenen Domain und einem Reverse-Proxy.
+3. **iPhone:** Adresse in Safari öffnen, **Teilen > Zum Home-Bildschirm**, dann über das neue Symbol starten und anmelden.
+   **Android:** die APK installieren und die Adresse eintragen, oder in Chrome **Zum Startbildschirm hinzufügen**.
+
+Langes Drücken ersetzt den Rechtsklick. `☰` und `☺` oben klappen die Channels und die Nickliste ein und aus. Spotify und
+Benachrichtigungen gibt es nur in der Desktop-App: Im Hintergrund schläft die Web-App, der Verlauf ist beim Öffnen wieder da.
+
+### Reverse-Proxy
+
+| | |
+|---|---|
+| Ziel | `https://<IP des Dockers>:7698`, also auch intern HTTPS |
+| Zertifikat des Ziels | selbst signiert, Prüfung dort abschalten (Pangolin: ab Werk so) |
+| WebSocket | nötig |
+| `Host`-Header | unverändert durchreichen |
+| Anmeldung am Proxy (SSO, PIN) | aus, sonst landet die App auf einer fremden Anmeldeseite |
+
+Port 7697 der Desktop-App gehört nicht ins Internet und braucht keine Freigabe.
+
+Ohne weitere Angabe zählen alle Fehlversuche über den Proxy gemeinsam: Rät jemand Passwörter, kannst auch du dich vorübergehend
+nicht neu anmelden; wer angemeldet ist, bleibt es. Mit der Adresse des Proxys unter `web.trusted_proxies` wird nur der Angreifer
+gesperrt. Trage dort nichts ein, was nicht selbst `X-Forwarded-For` setzt.
+
+### Android-App bauen
+
+`android/build.sh` baut die APK ohne Android Studio. Updates müssen mit demselben Schlüssel signiert sein. Für die Action
+"App bauen" legst du ihn als Secrets `ANDROID_KEYSTORE` (base64) und `ANDROID_KEYSTORE_PASS` ab.
+
 ## Konfiguration
 
 | Datei | Inhalt |
@@ -122,7 +156,11 @@ sofort gesendet. `send: true` oder `send: false` am Eintrag ändert das.
 
 ## Sicherheit
 
-- Die App spricht nur TLS 1.3 mit dem Docker, auch lokal. Es gibt kein HTTP und keine Webseite.
+- Die App spricht nur TLS 1.3 mit dem Docker, auch lokal. Auf diesem Port gibt es kein HTTP.
+- Die Web-App ist aus, bis du sie einschaltest. Sie hat einen eigenen Port, nur HTTPS mit TLS 1.3, und zeigt ohne Anmeldung nur die
+  Anmeldeseite. Die Anmeldung liegt in einem Cookie, das Skripte nicht lesen können; fremde Webseiten können sie nicht
+  benutzen. Passwörter unter 10 Zeichen gelten hier nicht.
+- **Wer das Passwort kennt, kann Module laden und damit im Container alles.** Nimm für den Zugang aus dem Internet ein langes.
 - Zum IRC-Server oder BNC geht es immer über TLS, auch bei `/server` und `/newserver -insecure`. Ungültige Zertifikate
   werden abgelehnt. Eine Ausnahme gibt es nur pro Netz mit `allow_invalid_cert: true` oder im Befehl mit `-ssl-noverify`.
 - Anmeldung einmal pro Sitzung oder mit "angemeldet bleiben" für 30 Tage. Abmelden geht immer, auch für alle Geräte.
@@ -137,13 +175,14 @@ Passwort vergessen: `docker compose exec ngpre-irc python3 -m ngpre_gateway pass
 ## Entwicklung
 
 `core/` enthält das Headless-Frontend in C und die Anpassungen am ZoiteChat-Quelltext, `gateway/` den Python-Teil,
-`app/` die Desktop-App.
+`app/` die Desktop-App, `web/` die Zusätze fürs Handy und `android/` die APK.
 
 ```sh
 docker build -t ngpre-irc-client .
-pip install pytest pyyaml cryptography            # dazu ngircd aus der Paketverwaltung
+pip install pytest pyyaml cryptography aiohttp            # dazu ngircd aus der Paketverwaltung
 NGPRE_IMAGE=ngpre-irc-client pytest tests/test_image.py
-NGPRE_CORE=/pfad/zu/ngpre-core pytest tests/test_menus.py tests/test_echo.py tests/test_e2e.py
+NGPRE_CORE=/pfad/zu/ngpre-core pytest tests/test_menus.py tests/test_echo.py tests/test_e2e.py tests/test_web.py
+NGPRE_CORE=/pfad/zu/ngpre-core node web/test/web.mjs   # bedient die Web-App, braucht Playwright
 cd app && npm test && npm run test:e2e           # bedient die echte App, braucht NGPRE_CORE und xvfb
 ```
 
