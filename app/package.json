@@ -1,0 +1,63 @@
+{
+  "name": "ngpre-irc-client",
+  "productName": "NGpre IRC Client",
+  "version": "0.1.0",
+  "description": "Desktop-App für den NGpre IRC Client im Docker",
+  "author": "zer0",
+  "license": "GPL-2.0-or-later",
+  "homepage": "https://github.com/zer0de-r00tSec/NGpre-IRC-Client",
+  "type": "module",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "electron-builder --publish never",
+    "test:e2e": "xvfb-run -a node test/e2e/app.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.66.1"
+  },
+  "build": {
+    "appId": "re.ngp.irc",
+    "productName": "NGpre IRC Client",
+    "files": [
+      "src/**",
+      "build/icon.png"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "artifactName": "NGpre-IRC-${version}-${os}-${arch}.${ext}",
+    "electronLanguages": [
+      "de",
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "portable": {
+      "artifactName": "NGpre-IRC-${version}-${os}-${arch}-portable.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Network;IRCClient",
+      "maintainer": "zer0 <118939020+zer0de-r00tSec@users.noreply.github.com>"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.social-networking"
+    }
+  },
+  "repository": "github:zer0de-r00tSec/NGpre-IRC-Client"
+}

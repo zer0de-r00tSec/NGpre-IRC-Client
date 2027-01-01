@@ -3,8 +3,7 @@
 Ein IRC-Client auf Basis von [ZoiteChat](https://github.com/ZoiteChat/zoitechat) (HexChat-Nachfolger), der dauerhaft
 in Docker läuft. Verbindung, Verlauf, FiSH und Skripte bleiben online, auch wenn die App geschlossen ist.
 
-**Stand:** Der Docker-Kern ist fertig. Die Desktop-App und die Bot-Menüs folgen. Ohne App lässt sich der Kern noch
-nicht bequem bedienen, das Protokoll steht in [docs/PROTOKOLL.md](docs/PROTOKOLL.md).
+**Stand:** Docker-Kern und Desktop-App laufen. Die nach Bots sortierten Befehlsmenüs folgen.
 
 ```
 Desktop-App  --TLS 1.3-->  Docker (Gateway + ZoiteChat-Kern)  --TLS-->  BNC / IRC-Server
@@ -23,6 +22,32 @@ docker compose logs        # Erstes Passwort und Fingerabdruck des Zertifikats
 Läuft dein Benutzer nicht mit der ID 1000, lege vorher eine `.env` mit `PUID=` und `PGID=` an (Werte: `id -u`, `id -g`).
 
 Voreingestellt ist `irc.ngp.re:+6697` mit `#NGPre.Talk`. Alles andere stellt jeder selbst ein.
+
+## App
+
+Ein eigenes Fenster für Windows, Linux und macOS. Aus dem Quelltext starten (braucht Node.js 22):
+
+```sh
+cd app
+npm ci
+npm start
+```
+
+Fertige Programme baut `npm run dist` oder die Action "App bauen" auf GitHub für alle drei Systeme. Sie sind nicht
+signiert, deshalb fragen Windows und macOS beim ersten Start nach.
+
+Beim ersten Anmelden zeigt die App den Fingerabdruck des Zertifikats. Vergleiche ihn mit `docker compose logs`. Danach
+warnt sie, wenn er sich ändert. "30 Tage angemeldet bleiben" speichert die Anmeldung im Schlüsselbund des Systems; unter
+Linux braucht das zum Beispiel GNOME Keyring oder KWallet.
+
+Ein Klick auf einen Menübefehl schreibt ihn in die Textzeile, gesendet wird erst mit Enter.
+
+| Taste | |
+|---|---|
+| Tab | Nick, Channel oder Befehl vervollständigen |
+| Pfeil hoch/runter | Zuletzt Gesendetes |
+| Bild hoch/runter | Im Verlauf blättern, mit Strg das Fenster wechseln |
+| Strg+F, Strg+S | Suchen, Netze |
 
 ## Konfiguration
 
@@ -51,13 +76,15 @@ Passwort vergessen: `docker compose exec ngpre-irc python3 -m ngpre_gateway pass
 
 ## Entwicklung
 
-`core/` enthält das Headless-Frontend in C und die Anpassungen am ZoiteChat-Quelltext, `gateway/` den Python-Teil.
+`core/` enthält das Headless-Frontend in C und die Anpassungen am ZoiteChat-Quelltext, `gateway/` den Python-Teil,
+`app/` die Desktop-App.
 
 ```sh
 docker build -t ngpre-irc-client .
 pip install pytest pyyaml cryptography            # dazu ngircd aus der Paketverwaltung
 NGPRE_IMAGE=ngpre-irc-client pytest tests/test_image.py
 NGPRE_CORE=/pfad/zu/ngpre-core pytest tests/test_e2e.py
+cd app && npm test && npm run test:e2e           # bedient die echte App, braucht NGPRE_CORE und xvfb
 ```
 
 ## Lizenz

@@ -5,3 +5,5 @@ __pycache__/
 /keys/
 /config/gateway.yaml
 /config/client.yaml
+/app/node_modules/
+/app/dist/

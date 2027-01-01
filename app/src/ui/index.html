@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
+<title>NGpre IRC Client</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<section id="login" hidden>
+  <form>
+    <h1>NGpre IRC Client</h1>
+    <p class="hint">Verbinde dich mit deinem Docker.</p>
+    <div class="row">
+      <label class="grow">Adresse<input name="host" required placeholder="localhost" autocomplete="off" spellcheck="false"></label>
+      <label class="port">Port<input name="port" required inputmode="numeric" value="7697"></label>
+    </div>
+    <label>Passwort<input name="password" type="password" required></label>
+    <label class="check"><input name="remember" type="checkbox"> 30 Tage angemeldet bleiben</label>
+    <p class="hint" id="noremember" hidden>Merken geht hier nicht, weil kein Schlüsselbund gefunden wurde.</p>
+    <div id="trust" hidden>
+      <p></p>
+      <code></code>
+      <p class="hint">Der Fingerabdruck muss mit dem im Docker-Log übereinstimmen (docker compose logs).</p>
+      <button type="button">Stimmt überein, vertrauen</button>
+    </div>
+    <p id="loginerror" role="alert"></p>
+    <button class="primary">Anmelden</button>
+  </form>
+</section>
+
+<section id="main" hidden>
+  <nav id="menubar" role="menubar"></nav>
+  <div id="banner" role="status" hidden></div>
+  <div id="panes">
+    <aside id="tree" role="tree" aria-label="Netze und Channels"></aside>
+    <div class="grip" data-pane="tree"></div>
+    <main>
+      <header id="topic"></header>
+      <div id="search" hidden>
+        <input type="search" placeholder="Verlauf durchsuchen" aria-label="Verlauf durchsuchen">
+        <label><input type="checkbox" checked> nur hier</label>
+        <button type="button" data-do="close">Schließen</button>
+      </div>
+      <div id="log" tabindex="-1" role="log"></div>
+      <button id="tobottom" hidden>Zum Ende</button>
+      <form id="entry">
+        <button type="button" id="nick" title="Nick ändern"></button>
+        <textarea id="input" rows="1" aria-label="Nachricht"></textarea>
+      </form>
+    </main>
+    <div class="grip" data-pane="users"></div>
+    <aside id="users"><div id="usercount"></div><div id="userlist" role="listbox" aria-label="Nickliste"></div></aside>
+  </div>
+</section>
+<dialog id="dialog"></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
