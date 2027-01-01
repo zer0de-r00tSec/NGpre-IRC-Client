@@ -820,11 +820,13 @@ function tabMenu(b) {
   ];
 }
 
+const takeOver = () => D.takeOver().then((text) => { if (text) note(text); }).catch(fail);
 const showNetworks = () => D.networks(S.config, (network) => ask('connect', { network }));
 function toggle(key) { ask('config.set', { ui: { ...S.config.ui, [key]: !S.ui[key] } }); }
 const MENUBAR = [
   ['NGpre', () => [
     { label: 'Netze', hint: 'Strg+S', run: showNetworks },
+    { label: 'Aus anderem Client übernehmen …', help: 'ZoiteChat, HexChat, XChat, mIRC, irssi, WeeChat', run: takeOver },
     '-',
     { label: 'Docker-Passwort ändern', run: D.password },
     { label: 'Abmelden', run: () => api.call('logout', {}) },

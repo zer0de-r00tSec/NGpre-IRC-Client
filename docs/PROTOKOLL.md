@@ -42,6 +42,8 @@ Mit `id` kommt `{"ev":"reply","re":id,"ok":true,...}` zurück, bei Fehlern `ok:f
 | `menus.reload` | `buffer` (Meldungen erscheinen im Server-Fenster dazu) | Liest die Menüs aus YAML neu und lädt Module aus `data/addons`, die noch nicht laufen. Alle Geräte bekommen `commands` |
 | `modules` | | Geladene `modules`, ladbare `files`, entladene `builtin` und `fish` (Ziele mit Modus, nie der Schlüssel) |
 | `addon.add` | `name`, `text`, `replace` | Skript in data/addons ablegen; `exists`, wenn es das schon gibt |
+| `import.preview` | `files` (Name zu Base64), `user`, `folder` | Liest Einstellungen anderer Clients. Antwort: `client`, `networks`, `identity`, `fish`, `notes`, nie Passwörter oder Schlüssel |
+| `import.apply` | wie oben, dazu `networks` (Namen), `identity`, `fish` (true/false) | Übernimmt die Auswahl. Vorhandene Netze und Schlüssel werden nur ergänzt |
 | `pack.add` | `buffer`, `menus`, `addons` (Name zu Inhalt) | Dateien eines Pakets ablegen, gleichnamige ersetzen. Der Kern lädt die Module danach selbst |
 | `sysinfo` | | `info` über den Server unter dem Docker |
 | `answer` | `ask`, `value`, `cancel` | Rückfrage beantworten (ja/nein: `"1"` oder `"0"`) |

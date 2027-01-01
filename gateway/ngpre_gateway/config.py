@@ -9,7 +9,7 @@ import ipaddress
 import os
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import yaml
 
@@ -171,6 +171,11 @@ class ClientConfig:
         raw = yaml.safe_load(path.read_text("utf-8")) if path.exists() else None
         self.data = check_client(raw)
         plain = any(self._is_plain(n.get("password", "")) for n in self.data["networks"])
+        for net in self.data["networks"]:
+            keys = [c.partition(",")[2] for c in net["channels"]]
+            plain |= any(self._is_plain(k) for k in keys)
+            net["channels"] = [self._channel(c, vault.open_secret) if k.startswith(ENC_PREFIX) else c
+                               for c, k in zip(net["channels"], keys)]
         if not path.exists() or plain:
             self.save()         # also replaces plain text passwords by encrypted ones
 
@@ -178,12 +183,19 @@ class ClientConfig:
     def _is_plain(value: str) -> bool:
         return bool(value) and not value.startswith((ENC_PREFIX, "env:"))
 
+    @staticmethod
+    def _channel(entry: str, change: Callable[[str], str]) -> str:
+        name, _, key = entry.partition(",")
+        return f"{name},{change(key)}" if key else name
+
     def save(self) -> None:
         for net in self.data["networks"]:
             if self._is_plain(net.get("password", "")):
                 net["password"] = self.vault.seal_secret(net["password"])
         text = "# Wird von der App geschrieben. Von Hand ändern geht auch, danach den Container neu starten.\n"
-        text += yaml.safe_dump(self.data, allow_unicode=True, sort_keys=False)
+        # channel keys are encrypted in the file only, the app shows and edits them
+        nets = [{**n, "channels": [self._channel(c, self.vault.seal_secret) for c in n["channels"]]} for n in self.data["networks"]]
+        text += yaml.safe_dump({**self.data, "networks": nets}, allow_unicode=True, sort_keys=False)
         write_private(self.path, text.encode())
 
     def update(self, changes: dict[str, Any]) -> None:

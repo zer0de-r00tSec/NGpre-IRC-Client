@@ -173,7 +173,7 @@ try {
     await page.waitForSelector('.msg:has-text("User defined commands")');
     await page.click('#menubar >> text=Hilfe');
     await page.click('.popup >> text=Über');
-    await page.waitForSelector('dialog:has-text("App 0.5.1, Docker 0.5.1")');
+    await page.waitForSelector('dialog:has-text("App 0.6.0, Docker 0.6.0")');
     await page.waitForFunction(() => document.querySelector('.about img').naturalWidth > 0);
     await page.click('dialog >> text=Schließen');
     await page.click('.user:has-text("peer")', { button: 'right' });
@@ -186,7 +186,7 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForSelector('dialog', { state: 'hidden' });
     peer.write('PRIVMSG zero :\x01VERSION\x01\r\n');
-    await heard(/VERSION NGpre-IRC-Client 0\.5\.1/);
+    await heard(/VERSION NGpre-IRC-Client 0\.6\.0/);
     assert.equal(await page.inputValue('#input'), '');
   });
 
@@ -484,6 +484,38 @@ try {
     await page.waitForSelector('.msg:has-text("neue zeile unten")', { state: 'attached' });
     assert.equal(await page.evaluate(() => document.querySelector('#log').scrollTop), before);
     await page.click('#tobottom');
+  });
+
+  await step('Aus anderem Client übernehmen', async () => {
+    const folder = `${dir}/cfg/zoitechat`;
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(`${folder}/servlist.conf`, 'v=2.19.1\n\nN=Ringnetz\nI=zero2\nP=ganzgeheim\nL=6\nF=8\nS=irc.ring.test/6667\nC=msg Bot hallo\nJ=#ring\nJ=#zu,channelpw\n\nN=Unbenutzt\nF=2\nS=irc.liste.test\n');
+    fs.writeFileSync(`${folder}/zoitechat.conf`, 'irc_nick1 = zero2\nirc_user_name = zero\n');
+    fs.writeFileSync(`${folder}/addon_fishlim.conf`, '[#ring]\nkey=fischgeheim\nmode=2\n');
+    await ui.app.evaluate((_, d) => { process.env.XDG_CONFIG_HOME = d; }, `${dir}/cfg`);
+    await page.click('#menubar >> text=NGpre');
+    await page.click('.popup >> text=Aus anderem Client');
+    await shot(page, '16-quelle');
+    await page.click('dialog .sources button:has-text("ZoiteChat")');
+    await page.waitForSelector('dialog .take >> text=Ringnetz');
+    await shot(page, '16-vorschau');
+    const shown = await page.evaluate(() => document.querySelector('dialog').innerHTML);
+    for (const word of ['ganzgeheim', 'channelpw', 'fischgeheim']) assert.ok(!shown.includes(word), word);
+    assert.equal(await page.locator('dialog .take >> text=Unbenutzt').count(), 0);
+    await page.click('dialog >> text="Übernehmen"');
+    await page.waitForSelector('dialog', { state: 'hidden' });
+    await page.waitForSelector('text=Übernommen: 1 Netz, 1 FiSH-Schlüssel.');
+    const yaml = fs.readFileSync(`${dir}/config/client.yaml`, 'utf8');
+    assert.match(yaml, /irc\.ring\.test:\+6697/);
+    for (const word of ['ganzgeheim', 'channelpw']) assert.ok(!yaml.includes(word), word);
+    // Ordner selbst wählen: was schon da ist, wird nur ergänzt
+    await ui.app.evaluate(({ dialog }, d) => { dialog.showOpenDialog = async () => ({ filePaths: [d] }); }, folder);
+    await page.click('#menubar >> text=NGpre');
+    await page.click('.popup >> text=Aus anderem Client');
+    await page.click('dialog >> text=Anderen Ordner');
+    await page.waitForSelector('dialog .take >> text=gibt es schon');
+    await page.waitForSelector('dialog >> text=Schon vorhanden und unverändert: #ring');
+    await page.click('dialog >> text=Abbrechen');
   });
 
   await step('Suche springt zur Stelle', async () => {

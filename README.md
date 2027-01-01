@@ -72,6 +72,13 @@ Unter **Einstellungen > Allgemein** stehen Schriftart, Laganzeige, Nickliste, Ch
 und Hintergrund** ändert jede Farbe per Klick in die Vorschau, mit allen IRC-Farben als Palette, und setzt ein Hintergrundbild: ganz zeigen, füllen, strecken oder kacheln, dazu
 Größe und Position. Der Stil gilt für das Gerät und lässt sich als `.ngpre-stil` exportieren und importieren.
 
+### Aus anderem Client übernehmen
+
+**NGpre > Aus anderem Client übernehmen** holt Netze, Channels, Nicks, Passwörter und FiSH-Schlüssel aus ZoiteChat, HexChat,
+XChat, mIRC, irssi und WeeChat. Die App findet die üblichen Ordner selbst und zeigt vorher, was kommt. Server ohne TLS stellt sie
+auf TLS um. Nicht lesbar sind Passwörter aus mIRC ab 7.33, aus dem Schlüsselbund und aus WeeChat mit Passphrase, die App sagt
+es dann beim jeweiligen Netz. Befehle beim Verbinden kommen nur mit, wenn sie hier laufen und kein Passwort enthalten.
+
 ### Spotify
 
 Läuft Spotify auf dem Rechner, an dem du sitzt, erscheint oben rechts ein kleiner Player. Beim Darüberfahren zeigt er Cover
@@ -181,7 +188,7 @@ Passwort vergessen: `docker compose exec ngpre-irc python3 -m ngpre_gateway pass
 docker build -t ngpre-irc-client .
 pip install pytest pyyaml cryptography aiohttp            # dazu ngircd aus der Paketverwaltung
 NGPRE_IMAGE=ngpre-irc-client pytest tests/test_image.py
-NGPRE_CORE=/pfad/zu/ngpre-core pytest tests/test_menus.py tests/test_echo.py tests/test_e2e.py tests/test_web.py
+NGPRE_CORE=/pfad/zu/ngpre-core pytest tests/test_importer.py tests/test_menus.py tests/test_echo.py tests/test_e2e.py tests/test_web.py
 NGPRE_CORE=/pfad/zu/ngpre-core node web/test/web.mjs   # bedient die Web-App, braucht Playwright
 cd app && npm test && npm run test:e2e           # bedient die echte App, braucht NGPRE_CORE und xvfb
 ```

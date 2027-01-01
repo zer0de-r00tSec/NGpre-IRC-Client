@@ -128,12 +128,13 @@ async function loadStyle() {
 }
 
 /** Muss direkt beim Antippen laufen, sonst öffnet das Handy keine Auswahl. */
-function pick(accept = '') {
+function pick(accept = '', multiple = false) {
   return new Promise((resolve) => {
     const field = document.createElement('input');
     field.type = 'file';
     field.accept = accept;
-    field.onchange = () => resolve(field.files[0] || null);
+    field.multiple = multiple;
+    field.onchange = () => resolve(multiple ? (field.files.length ? [...field.files] : null) : field.files[0] || null);
     field.oncancel = () => resolve(null);
     field.click();
   });
@@ -223,6 +224,16 @@ const handlers = {
     const raw = await readJson(file, 4 * 1024 * 1024);
     if (raw?.format !== 'ngpre-paket') throw new Error('Das ist kein Paket für NGpre-IRC-Client.');
     return { name: String(raw.name || file.name).slice(0, 80), menus: texts(raw.menus), addons: texts(raw.addons) };
+  },
+  // eine Web-App darf nicht selbst suchen, darum wählt man die Dateien
+  'import.find': () => [],
+  async 'import.read'() {
+    const chosen = await pick('', true);
+    if (!chosen) return null;
+    if (chosen.reduce((sum, f) => sum + f.size, 0) > 700 * 1024) throw new Error('Die Dateien sind zusammen größer als 700 KB.');
+    const files = {};
+    for (const f of chosen) files[f.name.toLowerCase()] = btoa(Array.from(new Uint8Array(await f.arrayBuffer()), (b) => String.fromCharCode(b)).join(''));
+    return { files };
   },
   // mehr verrät ein Handy einer Web-App nicht
   sysinfo: () => ({

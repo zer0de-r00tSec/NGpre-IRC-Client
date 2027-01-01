@@ -33,6 +33,13 @@ Unter **Einstellungen > Allgemein** stehen Schriftart, Laganzeige, Nickliste, Ch
 und Hintergrund** ändert jede Farbe per Klick in die Vorschau, mit allen IRC-Farben als Palette, und setzt ein Hintergrundbild: ganz zeigen, füllen, strecken oder kacheln, dazu
 Größe und Position. Der Stil gilt für das Gerät und lässt sich als `.ngpre-stil` exportieren und importieren.
 
+## Aus anderem Client übernehmen
+
+**NGpre > Aus anderem Client übernehmen** holt Netze, Channels, Nicks, Passwörter und FiSH-Schlüssel aus ZoiteChat, HexChat,
+XChat, mIRC, irssi und WeeChat. Die App findet die üblichen Ordner selbst und zeigt vorher, was kommt. Server ohne TLS stellt sie
+auf TLS um. Nicht lesbar sind Passwörter aus mIRC ab 7.33, aus dem Schlüsselbund und aus WeeChat mit Passphrase, die App sagt
+es dann beim jeweiligen Netz. Befehle beim Verbinden kommen nur mit, wenn sie hier laufen und kein Passwort enthalten.
+
 ## Spotify
 
 Läuft Spotify auf dem Rechner, an dem du sitzt, erscheint oben rechts ein kleiner Player. Beim Darüberfahren zeigt er Cover

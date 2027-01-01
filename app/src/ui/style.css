@@ -158,6 +158,9 @@ dialog.see { box-shadow: 0 8px 30px #0008; }
 .combo { position: relative; display: block; }
 .combo input { padding-right: 30px !important; }
 .combo > button { position: absolute; right: 1px; top: 1px; bottom: 1px; border: 0; background: none; padding: 0 9px; }
+.sources button { display: grid; gap: 2px; text-align: left; } .sources small { color: var(--dim); overflow-wrap: anywhere; }
+.take { max-height: 46vh; overflow: auto; } .take p { margin: 2px 0 0 24px; }
+dialog .warn { color: var(--hl); margin: 2px 0; } dialog .take .warn { margin-left: 24px; }
 .palette { outline: none; position: fixed; z-index: 30; display: grid; gap: 8px; padding: 10px; background: var(--bg2); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 22px #0009; }
 .palette .base { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; } .palette .more { display: grid; grid-template-columns: repeat(12, 27px); gap: 2px; }
 .palette :is(.base, .more) button { padding: 0; height: 20px; border: 1px solid #8886; border-radius: 3px; font-size: 10px; line-height: 1; } .palette .base button { height: 26px; font-size: 12px; }

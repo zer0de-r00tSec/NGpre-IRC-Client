@@ -10,7 +10,7 @@ import ssl
 import time
 from typing import Any
 
-from . import __version__
+from . import __version__, importer
 from .config import ConfigError
 from .core import Core
 from .crypto import check_password, hash_password
@@ -257,6 +257,27 @@ class Gateway:
             if "identity" in changes or "core" in changes:
                 core.push_prefs()
             self.emit({"ev": "config", "config": core.config.public()})
+        elif op in ("import.preview", "import.apply"):
+            try:
+                found = await asyncio.to_thread(importer.read, msg.get("files"), str(msg.get("user", "")), str(msg.get("folder", "")))
+            except importer.ImportFailed as exc:
+                raise Refused(str(exc))
+            nets = core.config.data["networks"]
+            if op == "import.preview":
+                return found.preview({n["name"].lower() for n in nets}, {f["target"].lower() for f in core.module_state()["fish"]})
+            wanted, changes = msg.get("networks"), {}
+            if not isinstance(wanted, list):
+                raise Refused("Auswahl fehlt")
+            if wanted:
+                changes["networks"] = found.merge(nets, {str(n) for n in wanted}, core.config.vault.seal_secret)
+            if msg.get("identity") is True:
+                changes["identity"] = {**core.config.data["identity"], **found.identity}
+            if changes:
+                core.config.update(changes)
+                core.push_networks()
+                core.push_prefs()
+                self.emit({"ev": "config", "config": core.config.public()})
+            return {"fish": core.add_fish_keys(found.keys) if msg.get("fish") is True else 0}
         elif op == "modules":
             return core.module_state()
         elif op == "addon.add":

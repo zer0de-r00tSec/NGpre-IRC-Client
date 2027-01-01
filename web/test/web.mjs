@@ -150,6 +150,17 @@ try {
     await page.tap('dialog >> text=Abbrechen');
   });
 
+  await step('Aus anderem Client übernehmen: Dateien wählen', async () => {
+    await page.tap('#menubar >> text=NGpre');
+    await page.tap('.popup >> text=Aus anderem Client');
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.tap('dialog >> text=Dateien wählen')]);
+    await chooser.setFiles([{ name: 'servlist.conf', mimeType: 'text/plain', buffer: Buffer.from('N=Handynetz\nF=12\nP=enc:AAAA\nS=irc.handy.test\nJ=#eins\n') }]);
+    await page.waitForSelector('dialog .take >> text=Handynetz');
+    await page.waitForSelector('dialog .warn:has-text("nur im Programm auf deinem Rechner lesbar")');
+    await page.tap('dialog >> text=Abbrechen');
+    await page.waitForSelector('dialog', { state: 'hidden' });
+  });
+
   await step('Hintergrundbild bleibt auf dem Gerät gespeichert', async () => {
     await page.tap('#menubar >> text=Einstellungen');
     await page.tap('.popup >> text=Farben, Schrift');

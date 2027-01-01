@@ -402,6 +402,85 @@ export async function fish(S, { run, nicks }) {
   await live(S, 'FiSH-Schlüssel', body, draw, error);
 }
 
+// ---------- Aus anderem Client übernehmen ----------
+/** Erst die Quelle, dann die Vorschau. Passwörter zeigt der Docker nie, nur dass es eins gibt. Liefert die Meldung danach. */
+export async function takeOver() {
+  const found = await api.call('import.find');
+  let data = null;
+  let seen = null;
+  const load = async (args) => {
+    const error = $('#dialog .error');
+    error.textContent = '';
+    try {
+      const next = await api.call('import.read', args);
+      if (!next) return;
+      seen = await req('import.preview', next);
+      data = next;
+      $('#dialog').close('ok');
+    } catch (ex) { error.textContent = ex.message; }
+  };
+  const first = await dialog({
+    title: 'Aus anderem Client übernehmen', okText: null,
+    body: [
+      el('p', {}, 'Übernimmt Netze, Channels, Nicks, Passwörter und FiSH-Schlüssel aus ZoiteChat, HexChat, XChat, mIRC, irssi oder WeeChat. Dort ändert sich nichts.'),
+      found.length ? el('div.stack.sources', {}, found.map((f, index) => el('button', { type: 'button', onclick: () => load({ index }) }, el('b', {}, f.client), el('small', {}, f.folder))))
+        : el('p.hint', {}, 'In den üblichen Ordnern liegt nichts. Wähle die Einstellungen selbst aus.'),
+      el('div.buttons', {}, el('button', { type: 'button', onclick: () => load({}) }, document.documentElement.classList.contains('touch') ? 'Dateien wählen …' : 'Anderen Ordner wählen …')),
+      el('p.hint', {}, 'Bekannte Dateien: servlist.conf, zoitechat.conf, hexchat.conf und addon_fishlim.conf, mirc.ini, servers.ini, perform.ini, channels.ini und blow.ini, irc.conf und sec.conf, config von irssi.'),
+    ],
+  });
+  if (!first) return '';
+
+  const nets = seen.networks.map((n) => ({ ...n, tick: box(n.used) }));
+  const rows = el('div.stack.take');
+  const search = text('', { type: 'search', placeholder: 'Netz suchen' });
+  const all = box(!nets.some((n) => n.used));
+  const draw = () => {
+    const want = search.value.trim().toLowerCase();
+    const show = nets.filter((n) => (n.used || all.checked || n.tick.checked) && n.name.toLowerCase().includes(want));
+    rows.replaceChildren(...show.map((n) => el('div', {}, check(el('b', {}, n.name), n.tick),
+      el('p.hint', {}, [n.servers.slice(0, 2).join(', ') + (n.servers.length > 2 ? ` und ${n.servers.length - 2} weitere` : ''), n.nick && `Nick ${n.nick}`,
+        n.channels.length && `${n.channels.slice(0, 6).join(', ')}${n.channels.length > 6 ? ` und ${n.channels.length - 6} weitere` : ''}`,
+        n.password && 'mit Passwort', n.channel_keys && `Channel-Schlüssel: ${n.channel_keys}`, n.commands && `Befehle beim Verbinden: ${n.commands}`,
+        n.autoconnect && 'verbindet beim Start des Dockers', n.exists && 'gibt es schon, wird nur ergänzt'].filter(Boolean).join(' · ')),
+      n.notes.map((t) => el('p.warn', {}, t)))));
+    if (!show.length) rows.append(el('p.hint', {}, 'Kein Netz gefunden.'));
+  };
+  search.addEventListener('input', draw);
+  all.addEventListener('change', draw);
+  draw();
+  const who = ['nick', 'nick2', 'nick3', 'username', 'realname'].map((k) => seen.identity[k]).filter(Boolean);
+  const identity = box(false);
+  const fresh = seen.fish.filter((f) => !f.exists);
+  const fishes = box(fresh.length > 0);
+  const hidden = nets.filter((n) => !n.used).length;
+  const names = () => nets.filter((n) => n.tick.checked).map((n) => n.name);
+  let stored = 0;
+  const done = await dialog({
+    title: `Aus ${seen.client} übernehmen`, wide: true, okText: 'Übernehmen',
+    body: [
+      nets.length > 0 && el('h3', {}, 'Netze'),
+      nets.length > 8 && search,
+      hidden > 0 && hidden < nets.length && check(`Auch Netze ohne eigene Einstellungen zeigen (${hidden})`, all),
+      nets.length > 0 && rows,
+      who.length > 0 && el('h3', {}, 'Nick und Name'), who.length > 0 && check(`Als Standard für alle Netze setzen: ${who.join(', ')}`, identity),
+      seen.fish.length > 0 && el('h3', {}, 'FiSH-Schlüssel'),
+      fresh.length > 0 && check(`${fresh.length} Schlüssel übernehmen: ${fresh.slice(0, 20).map((f) => f.target).join(', ')}${fresh.length > 20 ? ' …' : ''}`, fishes),
+      seen.fish.length > fresh.length && el('p.hint', {}, `Schon vorhanden und unverändert: ${seen.fish.filter((f) => f.exists).map((f) => f.target).join(', ')}`),
+      ...seen.notes.map((t) => el('p.warn', {}, t)),
+      el('p.hint', {}, 'Passwörter und Schlüssel speichert der Docker verschlüsselt. Verbunden wird jetzt noch nichts.'),
+    ].filter(Boolean),
+    async ok() {
+      if (!names().length && !identity.checked && !(fishes.checked && fresh.length)) throw new Error('Es ist nichts ausgewählt.');
+      stored = (await req('import.apply', { ...data, networks: names(), identity: identity.checked, fish: fishes.checked && fresh.length > 0 })).fish;
+    },
+  });
+  data = null;
+  if (!done) return '';
+  const parts = [names().length && `${names().length} ${names().length === 1 ? 'Netz' : 'Netze'}`, identity.checked && 'Nick und Name', stored && `${stored} FiSH-Schlüssel`].filter(Boolean);
+  return `Übernommen: ${parts.join(', ') || 'nichts Neues'}.`;
+}
+
 // ---------- Module ----------
 export async function modules(S, { run, scripts }) {
   const body = el('div.stack');

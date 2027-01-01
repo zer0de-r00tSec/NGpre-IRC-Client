@@ -3,6 +3,7 @@ import { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, net, safeStorage,
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { find, readFolder } from './importer.js';
 import { AuthError, CertificateError, Link } from './link.js';
 import { spotify } from './spotify.js';
 import { sysinfo } from './sysinfo.js';
@@ -202,6 +203,16 @@ const handlers = {
     const texts = (x) => Object.fromEntries(Object.entries(x || {}).filter(([, v]) => typeof v === 'string'));
     if (raw?.format !== 'ngpre-paket') throw new Error('Das ist kein Paket für NGpre-IRC-Client.');
     return { name: String(raw.name || file.name).slice(0, 80), menus: texts(raw.menus), addons: texts(raw.addons) };
+  },
+  'import.find': () => find(),
+  async 'import.read'({ index }) {
+    if (index !== undefined) {
+      const it = find()[index];
+      if (!it) throw new Error('Diese Einstellungen gibt es nicht mehr.');
+      return readFolder(it.folder, it.client);
+    }
+    const { filePaths: [folder] } = await dialog.showOpenDialog(win, { title: 'Ordner mit den Einstellungen wählen', properties: ['openDirectory', 'showHiddenFiles'] });
+    return folder ? readFolder(folder) : null;
   },
   sysinfo: () => sysinfo(),
   spotify: ({ what, source }) => {

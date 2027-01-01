@@ -1,4 +1,5 @@
 """Two clients on a server with echo-message: nothing twice, and FiSH with key exchange."""
+import base64
 import json
 import os
 import subprocess
@@ -94,7 +95,7 @@ def test_user_list_modes_lag_name_and_modules(pair):
     users = {u["nick"]: u["prefix"] for u in anna.ask("users", buffer=lobby)["users"]}
     assert users == {"anna": "@", "bernd": ""}
     anna.ask("input", buffer=lobby, text="/sysinfo client")
-    assert "NGpre-IRC-Client 0.5.1" in anna.line("Client")["text"]
+    assert "NGpre-IRC-Client 0.6.0" in anna.line("Client")["text"]
     anna.ask("input", buffer=lobby, text="/setkey #extra cbc:geheim")
     anna.line("Stored key for #extra")
     state = anna.ask("modules")
@@ -172,6 +173,28 @@ def test_restart_is_quiet_and_keeps_fish(pair):
     for app in (again, bernd):
         app.ask("input", buffer=app.buffer("#lobby"), text="/delkey #lobby")
     anna.__dict__.update(again.__dict__ | {"start": anna.start, "proc": anna.proc, "port": anna.port})
+
+
+def test_import_from_another_client(pair):
+    anna, bernd, ircd = pair
+    b64 = lambda text: base64.b64encode(text.encode()).decode()
+    files = {"servlist.conf": b64("N=Importiert\nI=anna9\nP=streng\nL=6\nS=irc.test/+6697\nJ=#eins\n"),
+             "addon_fishlim.conf": b64("[#lobby]\nkey=importschluessel\nmode=2\n")}
+    shown = anna.ask("import.preview", files=files)
+    assert shown["ok"] and shown["networks"][0]["password"] and "streng" not in str(shown) and "importschluessel" not in str(shown)
+    assert anna.ask("import.apply", files=files, networks=["Importiert"], fish=True)["fish"] == 1
+    config = [e for e in anna.seen if e["ev"] == "config"][-1]["config"]["networks"][1]
+    assert config["has_password"] and config["channels"] == ["#eins"] and "password" not in config
+    bernd.ask("input", buffer=bernd.buffer("#lobby"), text="/setkey #lobby cbc:importschluessel")
+    time.sleep(.5)
+    anna.ask("input", buffer=anna.buffer("#lobby"), text="mit importiertem schluessel")
+    bernd.line("mit importiertem schluessel")
+    assert not any("mit importiertem" in line for _, line in ircd.log)
+    assert {"target": "#lobby", "mode": "CBC", "exists": True} in anna.ask("import.preview", files=files)["fish"]
+    assert not anna.ask("import.preview", files={"a": "b"})["ok"]
+    for app in (anna, bernd):
+        app.ask("input", buffer=app.buffer("#lobby"), text="/delkey #lobby")
+    anna.ask("config.set", networks=anna.state["config"]["networks"][:1])
 
 
 def test_each_network_disconnects_alone(pair):
