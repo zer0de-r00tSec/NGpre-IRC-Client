@@ -210,7 +210,9 @@ try {
     const edge = () => page.evaluate(() => document.querySelector('#log .who').getBoundingClientRect().right);
     const width = () => page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nickcol')));
     const longest = await page.evaluate(() => Math.max(...[...document.querySelectorAll('#log .who')].map((w) => [...w.textContent].length)));
-    assert.equal(await width(), Math.max(6, Math.min(24, longest)) + 2);
+    assert.equal(await width(), Math.max(6, Math.min(24, longest)) + 1);
+    const cut = () => page.evaluate(() => [...document.querySelectorAll('#log .who')].filter((w) => w.scrollWidth > w.clientWidth).map((w) => w.textContent));
+    assert.deepEqual(await cut(), []);
     const x = await edge();
     const y = (await page.locator('#log').boundingBox()).y + 200;
     await page.mouse.move(x, y);

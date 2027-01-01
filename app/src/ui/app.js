@@ -290,7 +290,7 @@ function spans(raw) {
 // Nickspalte: so breit wie der längste Nick im Fenster, oder so, wie die Linie gezogen wurde
 let widest = 0;
 let fitQueued = false;
-const columns = () => Number(localStorage.nickcol) || Math.max(6, Math.min(24, widest)) + 2;
+const columns = () => Number(localStorage.nickcol) || Math.max(6, Math.min(24, widest)) + 1;
 function fitColumn() {
   const end = atEnd();
   document.documentElement.style.setProperty('--nickcol', `${columns()}ch`);
@@ -313,7 +313,7 @@ log.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   const from = e.clientX;
   const start = columns();
-  const ch = (log.querySelector('.ln .who').getBoundingClientRect().width + 9) / start;
+  const ch = (log.querySelector('.ln .who').getBoundingClientRect().width - 10) / start;
   log.setPointerCapture(e.pointerId);
   log.onpointermove = (m) => {
     if (Math.abs(m.clientX - from) < 3 && !log.moved) return;
