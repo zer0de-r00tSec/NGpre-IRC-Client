@@ -12,6 +12,7 @@ import ssl
 import sys
 from pathlib import Path
 
+from . import __version__
 from .config import ClientConfig, ConfigError, load_gateway
 from .core import Core
 from .crypto import Vault, ensure_certificate, fingerprint, hash_password
@@ -160,6 +161,7 @@ def main() -> None:
     try:
         drop_root(config_dir, data, keys)
         if command == "run":
+            log.info("NGpre-IRC-Client %s startet", __version__)
             asyncio.run(run())
         elif command == "fingerprint":
             print(fingerprint(tls_files(load_gateway(config_dir / "gateway.yaml"), data)[0]))
