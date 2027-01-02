@@ -1,29 +1,44 @@
 # NGpre-IRC-Client
 
-Ein IRC-Client auf Basis von [ZoiteChat](https://github.com/ZoiteChat/zoitechat) (HexChat-Nachfolger), der dauerhaft
-in Docker läuft. Verbindung, Verlauf, FiSH und Skripte bleiben online, auch wenn die App geschlossen ist.
+Ein IRC-Client auf Basis von [ZoiteChat](https://github.com/ZoiteChat/zoitechat) (HexChat-Nachfolger), der aus zwei Teilen
+besteht. **Du brauchst beide:**
 
-**Stand:** Docker-Kern, Desktop-App und die nach Bots sortierten Befehlsmenüs laufen.
+| Teil | Wo er läuft | Was er macht |
+|---|---|---|
+| **Server** (Docker) | Auf einem Rechner, der immer an ist, zum Beispiel Unraid, NAS oder vServer | Hält die Verbindung zum IRC und speichert Verlauf, FiSH-Schlüssel und Skripte. Er hat kein eigenes Fenster |
+| **Client** (App) | Auf deinem PC mit Windows, Linux oder macOS, auf Wunsch auch am Handy | Das Fenster, in dem du schreibst und alles einstellst |
 
 ```
-Desktop-App  --TLS 1.3-->  Docker (Gateway + ZoiteChat-Kern)  --TLS-->  BNC / IRC-Server
+Client (App)  --TLS 1.3-->  Server (Docker, mit ZoiteChat-Kern)  --TLS-->  BNC / IRC-Server
 ```
 
-## Starten
+Schließt du die App, bleibt der Server online. Beim nächsten Öffnen ist der ganze Verlauf da.
+
+**So geht es los:**
+
+1. [Server starten](#1-server-docker), mit Docker Compose oder auf Unraid.
+2. Im Log des Servers das erste Passwort und den Fingerabdruck ablesen.
+3. [App holen](#2-client-app), Adresse des Servers, Port 7697 und das Passwort eintragen.
+4. In der App Nick und Netze einstellen. Voreingestellt ist `irc.ngp.re:+6697` mit `#NGPre.Talk`.
+
+## 1. Server (Docker)
+
+Das hier startet nur den Server. Ein Fenster geht dabei nicht auf, dafür ist die [App](#2-client-app) da.
+
+### Docker Compose
 
 ```sh
 git clone https://github.com/zer0de-r00tSec/NGpre-IRC-Client.git
 cd NGpre-IRC-Client
 mkdir -p data keys
-docker compose up -d --build
-docker compose logs        # Erstes Passwort und Fingerabdruck des Zertifikats
+docker compose up -d --build   # baut und startet den Server
+docker compose logs            # zeigt erstes Passwort und Fingerabdruck des Zertifikats
 ```
 
-Läuft dein Benutzer nicht mit der ID 1000, lege vorher eine `.env` mit `PUID=` und `PGID=` an (Werte: `id -u`, `id -g`).
+Das erste Passwort wird nur dieses eine Mal angezeigt. Läuft dein Benutzer nicht mit der ID 1000, lege vorher eine `.env` mit
+`PUID=` und `PGID=` an (Werte: `id -u`, `id -g`).
 
-Voreingestellt ist `irc.ngp.re:+6697` mit `#NGPre.Talk`. Alles andere stellt jeder selbst ein.
-
-## Unraid
+### Unraid
 
 Im Unraid-Terminal die Vorlage holen:
 
@@ -36,25 +51,41 @@ Dann **Docker > Add Container**, bei **Template** `ngpre-irc` wählen und auf **
 Fingerabdruck stehen im Log des Containers. In der App trägst du die IP des Unraid-Servers und Port 7697 ein.
 
 Alles liegt unter `/mnt/user/appdata/ngpre-irc`. Der Container gibt die Ordner an `nobody:users` (99:100) und legt die
-Root-Rechte danach ab. Passwort vergessen: in der Konsole des Containers `python3 -m ngpre_gateway passwd`, danach neu
-starten.
+Root-Rechte danach ab.
 
-## App
+### Passwort vergessen
 
-Ein eigenes Fenster für Windows, Linux und macOS. Aus dem Quelltext starten (braucht Node.js 22):
+Docker Compose: `docker compose exec ngpre-irc python3 -m ngpre_gateway passwd`, danach `docker compose restart`.
+Unraid: in der Konsole des Containers `python3 -m ngpre_gateway passwd`, danach den Container neu starten.
+
+## 2. Client (App)
+
+Ein eigenes Fenster für Windows, Linux und macOS. Die App läuft auf deinem PC und nicht im Docker.
+
+### App holen
+
+**Fertige Programme** baut GitHub für alle drei Systeme: unter
+[Actions > App bauen](https://github.com/zer0de-r00tSec/NGpre-IRC-Client/actions/workflows/app.yml) den neuesten erfolgreichen Lauf
+öffnen und unten bei **Artifacts** laden. Dafür musst du bei GitHub angemeldet sein. Die Programme sind nicht signiert, deshalb
+fragen Windows und macOS beim ersten Start nach.
+
+**Aus dem Quelltext** geht es mit Node.js 22, auf dem PC und nicht auf dem Server:
 
 ```sh
-cd app
+git clone https://github.com/zer0de-r00tSec/NGpre-IRC-Client.git
+cd NGpre-IRC-Client/app
 npm ci
-npm start
+npm start                # startet die App
+npm run dist             # baut ein Programm für dein System nach dist/
 ```
 
-Fertige Programme baut `npm run dist` oder die Action "App bauen" auf GitHub für alle drei Systeme. Sie sind nicht
-signiert, deshalb fragen Windows und macOS beim ersten Start nach.
+### Anmelden
 
-Beim ersten Anmelden zeigt die App den Fingerabdruck des Zertifikats. Vergleiche ihn mit `docker compose logs`. Danach
-warnt sie, wenn er sich ändert. "30 Tage angemeldet bleiben" speichert die Anmeldung im Schlüsselbund des Systems; unter
-Linux braucht das zum Beispiel GNOME Keyring oder KWallet.
+Trage die Adresse des Servers, Port 7697 und das Passwort aus dem Log ein. Beim ersten Mal zeigt die App den Fingerabdruck des
+Zertifikats. Vergleiche ihn mit dem Log. Danach warnt sie, wenn er sich ändert. "30 Tage angemeldet bleiben" speichert die
+Anmeldung im Schlüsselbund des Systems; unter Linux braucht das zum Beispiel GNOME Keyring oder KWallet.
+
+### Bedienen
 
 Ein Rechtsklick-Befehl wird sofort ausgeführt, ebenso Hilfe und Module. Fehlt noch etwas (`<...>`), landet er in der
 Textzeile und die Stelle ist markiert. Befehle aus der Menüleiste stehen erst in der Textzeile, gesendet wird mit Enter.
@@ -100,9 +131,9 @@ wählst du eine andere Quelle.
 aussieht und ob es um deinen Rechner oder den Docker-Server geht, stellst du unter **Einstellungen > Systeminfo** ein. Rechnername,
 Adressen und Seriennummern sind nie dabei.
 
-## Handy
+## 3. Handy (freiwillig)
 
-Der Docker liefert auf Wunsch dieselbe Oberfläche als Web-App, ausgelegt aufs Querformat. Sie ist ab Werk aus.
+Der Server liefert auf Wunsch dieselbe Oberfläche als Web-App, ausgelegt aufs Querformat. Sie ist ab Werk aus.
 
 1. `NGPRE_WEB=1` setzen (Unraid: **Web-App fürs Handy** auf `1`) oder in `config/gateway.yaml` `web: {enabled: true}`. Der Docker
    antwortet dann zusätzlich auf Port 7698, nur per HTTPS.
@@ -134,7 +165,9 @@ gesperrt. Trage dort nichts ein, was nicht selbst `X-Forwarded-For` setzt.
 `android/build.sh` baut die APK ohne Android Studio. Updates müssen mit demselben Schlüssel signiert sein. Für die Action
 "App bauen" legst du ihn als Secrets `ANDROID_KEYSTORE` (base64) und `ANDROID_KEYSTORE_PASS` ab.
 
-## Konfiguration
+## Server einstellen
+
+Nick, Netze und Aussehen stellst du in der App ein. Diese Dateien liegen auf dem Server:
 
 | Datei | Inhalt |
 |---|---|
@@ -186,9 +219,6 @@ sofort gesendet. `send: true` oder `send: false` am Eintrag ändert das.
 - Verlaufstexte, FiSH-Schlüssel und Netz-Passwörter liegen verschlüsselt auf der Platte. Namen von Netzen und Channels
   sowie Zeitstempel stehen im Klartext in der Datenbank. Wer `data` und `keys` hat, kann alles lesen.
 - DCC ist vom IRC-Protokoll her unverschlüsselt. Angebote werden nie automatisch angenommen.
-
-Passwort vergessen: `docker compose exec ngpre-irc python3 -m ngpre_gateway passwd`, danach
-`docker compose restart`.
 
 ## Entwicklung
 

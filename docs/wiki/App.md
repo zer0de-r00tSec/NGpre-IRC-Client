@@ -1,4 +1,7 @@
-# App
+# Client (App)
+
+Die App ist das Fenster, in dem du schreibst. Sie läuft auf deinem PC und braucht einen laufenden Server:
+[Docker Compose](Docker) oder [Unraid](Unraid).
 
 Die Programme für Windows, Linux und macOS baut GitHub: unter
 [Actions > App bauen](https://github.com/zer0de-r00tSec/NGpre-IRC-Client/actions/workflows/app.yml) den neuesten Lauf öffnen
@@ -7,7 +10,7 @@ Windows und macOS beim ersten Start.
 
 ## Anmelden
 
-Trage Adresse, Port (7697) und Passwort ein. Beim ersten Mal zeigt die App den Fingerabdruck des Zertifikats. Vergleiche
+Trage die Adresse des Servers, Port 7697 und das Passwort aus seinem Log ein. Beim ersten Mal zeigt die App den Fingerabdruck des Zertifikats. Vergleiche
 ihn mit dem Log des Containers. Danach warnt die App, wenn er sich ändert.
 
 **30 Tage angemeldet bleiben** speichert die Anmeldung im Schlüsselbund des Systems. Unter Linux braucht das zum Beispiel

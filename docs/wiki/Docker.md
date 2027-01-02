@@ -1,4 +1,6 @@
-# Docker
+# Server mit Docker Compose
+
+Das hier startet den **Server**. Er hat kein Fenster, zum Schreiben brauchst du danach die [App](App) auf deinem PC.
 
 ```sh
 git clone https://github.com/zer0de-r00tSec/NGpre-IRC-Client.git

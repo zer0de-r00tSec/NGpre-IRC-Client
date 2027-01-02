@@ -1,4 +1,6 @@
-# Unraid
+# Server auf Unraid
+
+Das hier startet den **Server**. Er hat kein Fenster, zum Schreiben brauchst du danach die [App](App) auf deinem PC.
 
 1. Im Unraid-Terminal die Vorlage holen:
    ```sh
