@@ -165,7 +165,7 @@ def main() -> None:
     try:
         drop_root(config_dir, data, keys)
         if command == "run":
-            log.info("NGpre-IRC-Client %s startet", __version__)
+            log.info("NGpre-IRC-Server %s startet", __version__)
             asyncio.run(run())
         elif command == "fingerprint":
             print(fingerprint(tls_files(load_gateway(config_dir / "gateway.yaml"), data)[0]))

@@ -38,7 +38,7 @@ def pair(tmp_path_factory):
         proc = start()
         app = App(port, password=PASSWORD)
         app.port, app.proc, app.start = port, proc, start
-        assert "NGpre-IRC-Client 0.6.2 startet" in (d / "log").read_text().splitlines()[0]
+        assert "NGpre-IRC-Server 0.6.2 startet" in (d / "log").read_text().splitlines()[0]
         if not any(b["name"] == "#lobby" for b in app.state["open"]):
             app.wait(lambda e: e["ev"] == "buffer.open" and e["name"] == "#lobby")
         apps.append(app)
