@@ -1,10 +1,10 @@
-# Baut die App für Windows, Linux, macOS und Android. Von Hand unter "Actions" starten oder mit einem Tag wie v0.1.0.
-# Bei einem Tag landen die Dateien zusätzlich in einem Release-Entwurf.
+# Baut die App für Windows, Linux, macOS und Android. Von Hand unter "Actions" starten.
+# Veröffentlichst du auf GitHub ein Release mit einem Tag wie v0.6.3, hängt diese Action die Programme daran an.
 name: App bauen
 on:
   workflow_dispatch:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
 permissions:
   contents: read
 jobs:
@@ -28,6 +28,20 @@ jobs:
       - run: npm run dist
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      # Startet das fertige Programm und prüft, ob es oben bleibt. Ohne gültige Ad-hoc-Signatur beendet macOS es sofort
+      - if: runner.os == 'macOS'
+        run: |
+          app=dist/mac-arm64/NGpre-IRC-Client.app
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign --verify --deep --strict dist/mac/NGpre-IRC-Client.app
+          "$app/Contents/MacOS/NGpre-IRC-Client" & pid=$!
+          sleep 12; kill -0 $pid; kill $pid
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process (Get-ChildItem dist/*-portable.exe).FullName
+          Start-Sleep 40
+          $p = Get-Process NGpre-IRC-Client -ErrorAction Stop; $p | Format-Table; $p | Stop-Process -Force
       - uses: actions/upload-artifact@v4
         with:
           name: app-${{ matrix.os }}
@@ -39,13 +53,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends aapt dalvik-exchange zipalign apksigner zip curl
-      # Ohne die beiden Secrets entsteht jedes Mal ein neuer Schlüssel, und Android nimmt das Update erst nach dem Deinstallieren an
+      # Android nimmt Updates nur mit demselben Schlüssel an. Mit den beiden Secrets signiert die Action selbst,
+      # sonst gilt die fertig signierte Datei aus android/fertig. Ein Zufallsschlüssel kommt nie in ein Release
       - run: |
+          version=$(python3 -c 'import json; print(json.load(open("app/package.json"))["version"])')
+          ready=android/fertig/NGpre-IRC-$version-android.apk
           if [ -n "$KEYSTORE" ]; then
             printf %s "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/app.keystore"
-            export NGPRE_KEYSTORE="$RUNNER_TEMP/app.keystore"
+            NGPRE_KEYSTORE="$RUNNER_TEMP/app.keystore" android/build.sh
+          elif [ -f "$ready" ]; then
+            apksigner verify "$ready"
+            mkdir -p android/dist && cp "$ready" android/dist/
+          elif [ "$GITHUB_EVENT_NAME" = release ]; then
+            echo "::error::Keine signierte APK für $version: Secrets anlegen oder android/fertig füllen"; exit 1
+          else
+            android/build.sh
           fi
-          android/build.sh
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
           NGPRE_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
@@ -54,7 +77,7 @@ jobs:
           name: app-android
           path: android/dist/*.apk
   release:
-    if: startsWith(github.ref, 'refs/tags/')
+    if: github.event_name == 'release'
     needs: [build, android]
     runs-on: ubuntu-latest
     permissions:
@@ -63,6 +86,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
-      - run: gh release create "$GITHUB_REF_NAME" NGpre-IRC-* --draft --title "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
+      - run: |
+          for f in NGpre-IRC-*; do
+            case "$f" in *"-${GITHUB_REF_NAME#v}-"*) ;; *) echo "::error::$f passt nicht zu $GITHUB_REF_NAME"; exit 1 ;; esac
+          done
+          sha256sum NGpre-IRC-* > SHA256SUMS.txt
+          gh release upload "$GITHUB_REF_NAME" NGpre-IRC-* SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}

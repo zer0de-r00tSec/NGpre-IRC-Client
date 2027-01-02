@@ -38,7 +38,6 @@
     "win": {
       "icon": "build/icon.ico",
       "target": [
-        "nsis",
         "portable"
       ]
     },
@@ -47,18 +46,24 @@
     },
     "linux": {
       "target": [
-        "AppImage",
-        "deb"
+        "AppImage"
       ],
       "category": "Network;IRCClient",
       "maintainer": "zer0 <118939020+zer0de-r00tSec@users.noreply.github.com>"
     },
     "mac": {
       "target": [
-        "dmg",
-        "zip"
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
       ],
-      "category": "public.app-category.social-networking"
+      "category": "public.app-category.social-networking",
+      "identity": "-",
+      "hardenedRuntime": false
     }
   },
   "repository": "github:zer0de-r00tSec/NGpre-IRC-Client",
