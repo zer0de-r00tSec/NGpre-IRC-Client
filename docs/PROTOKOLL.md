@@ -35,6 +35,7 @@ Mit `id` kommt `{"ev":"reply","re":id,"ok":true,...}` zurück, bei Fehlern `ok:f
 | `search` | `text`, `buffer`, `before`, `limit` | Neueste Treffer zuerst; `next` als `before` weitergeben, 0 = Ende |
 | `users` | `buffer` | Nickliste |
 | `read` | `buffer`, `line` | Gelesen bis, gilt für alle Geräte |
+| `counter` | `buffer`, `on` | Ungelesene in diesem Fenster zählen: `true`, `false` oder `null` (wie für alle eingestellt) |
 | `focus`, `close` | `buffer` | Fenster wählen oder schließen |
 | `buffer.delete` | `buffer` | Verlauf eines geschlossenen Fensters löschen |
 | `connect`, `disconnect` | `network` | Netz verbinden oder trennen |
@@ -55,7 +56,7 @@ Mit `id` kommt `{"ev":"reply","re":id,"ok":true,...}` zurück, bei Fehlern `ok:f
 
 ## Ereignisse
 
-`line` (`buffer`, `id`, `ts`, `level`, `text`), `buffer.open`, `buffer.close`, `buffer.delete`, `read`, `topic`, `modes`,
+`line` (`buffer`, `id`, `ts`, `level`, `text`), `buffer.open`, `buffer.close`, `buffer.delete`, `read`, `counter`, `topic`, `modes`,
 `parted`, `user.add`, `user.update`, `user.del`, `user.clear`, `server`, `nick`, `server.close`, `lag` (`srv`, `ms`), `modules` (Liste neu holen), `typing`, `clear`,
 `beep`, `flash`, `focus`, `input` (Skript ändert die Textzeile), `menu`, `menu.del`, `ask`, `ask.done`, `dcc`, `dcc.del`,
 `chanlist.start`, `chanlist.item`, `chanlist.end`, `search` (aus `/lastlog`), `message`, `open_url`, `open_networks`,

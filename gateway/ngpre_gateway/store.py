@@ -36,6 +36,8 @@ class Store:
         self.db.row_factory = sqlite3.Row
         self.db.executescript("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;")
         self.db.executescript(SCHEMA)
+        if "counter" not in {r["name"] for r in self.db.execute("PRAGMA table_info(buffers)")}:       # since 0.6.1
+            self.db.execute("ALTER TABLE buffers ADD COLUMN counter INTEGER")
 
     def commit(self) -> None:
         self.db.commit()
@@ -56,7 +58,7 @@ class Store:
 
     def buffers(self) -> list[dict[str, Any]]:
         return [dict(r) for r in self.db.execute(
-            """SELECT b.id, b.network, b.name, b.kind, b.last_read,
+            """SELECT b.id, b.network, b.name, b.kind, b.last_read, b.counter,
                  COALESCE((SELECT MAX(id) FROM lines WHERE buffer=b.id), 0) AS last_line,
                  (SELECT COUNT(*) FROM lines WHERE buffer=b.id AND id>b.last_read AND level>=2) AS unread,
                  (SELECT COUNT(*) FROM lines WHERE buffer=b.id AND id>b.last_read AND level=3) AS highlights
@@ -64,6 +66,10 @@ class Store:
 
     def mark_read(self, buffer: int, line: int) -> None:
         self.db.execute("UPDATE buffers SET last_read=MAX(last_read,?) WHERE id=?", (line, buffer))
+
+    def set_counter(self, buffer: int, on: bool | None) -> None:
+        """Show the number of unread lines for this window; None follows the setting for all."""
+        self.db.execute("UPDATE buffers SET counter=? WHERE id=?", (None if on is None else int(on), buffer))
 
     def delete_buffer(self, buffer: int) -> None:
         self.db.execute("DELETE FROM buffers WHERE id=?", (buffer,))

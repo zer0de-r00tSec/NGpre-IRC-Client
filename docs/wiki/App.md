@@ -25,6 +25,9 @@ GNOME Keyring oder KWallet. Abmelden geht jederzeit im Menü **NGpre**, auch fü
 Ein Rechtsklick-Befehl wird sofort ausgeführt, ebenso Hilfe und Module. Fehlt noch etwas (`<...>`), landet er in der
 Textzeile und die Stelle ist markiert. Befehle aus der Menüleiste stehen erst in der Textzeile, gesendet wird mit Enter.
 
+Ein Channel mit neuen Nachrichten wird fett, bei einer Erwähnung farbig. Wie viele es sind, zeigt die App nur auf Wunsch:
+für alle unter **Ansicht > Ungelesene zählen**, für ein einzelnes Fenster per Rechtsklick darauf in der Liste.
+
 ![Rechtsklick auf einen Nick](images/rechtsklick.png)
 
 ## Aussehen

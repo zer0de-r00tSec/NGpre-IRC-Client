@@ -38,7 +38,7 @@ def pair(tmp_path_factory):
         proc = start()
         app = App(port, password=PASSWORD)
         app.port, app.proc, app.start = port, proc, start
-        assert "NGpre-IRC-Client 0.6.0 startet" in (d / "log").read_text().splitlines()[0]
+        assert "NGpre-IRC-Client 0.6.1 startet" in (d / "log").read_text().splitlines()[0]
         if not any(b["name"] == "#lobby" for b in app.state["open"]):
             app.wait(lambda e: e["ev"] == "buffer.open" and e["name"] == "#lobby")
         apps.append(app)
@@ -66,6 +66,15 @@ def test_nothing_appears_twice(pair):
     every = [t for a in (anna,) for b in a.state["open"] + [e for e in a.seen if e["ev"] == "buffer.open"]
              for t in texts(a, b["buffer"], 0)]
     assert sum("psst" in t for t in set(every)) == 1
+
+
+def test_counter_per_window_is_kept(pair):
+    anna, _, _ = pair
+    lobby = anna.buffer("#lobby")
+    for on in (True, False, None):
+        assert anna.ask("counter", buffer=lobby, on=on)["ok"]
+        assert [e["on"] for e in anna.seen if e["ev"] == "counter"][-1] is on
+    assert not anna.ask("counter", buffer=lobby, on="ja")["ok"]
 
 
 def test_key_exchange_and_encrypted_query(pair):
@@ -96,7 +105,7 @@ def test_user_list_modes_lag_name_and_modules(pair):
     users = {u["nick"]: u["prefix"] for u in anna.ask("users", buffer=lobby)["users"]}
     assert users == {"anna": "@", "bernd": ""}
     anna.ask("input", buffer=lobby, text="/sysinfo client")
-    assert "NGpre-IRC-Client 0.6.0" in anna.line("Client")["text"]
+    assert "NGpre-IRC-Client 0.6.1" in anna.line("Client")["text"]
     anna.ask("input", buffer=lobby, text="/setkey #extra cbc:geheim")
     anna.line("Stored key for #extra")
     state = anna.ask("modules")

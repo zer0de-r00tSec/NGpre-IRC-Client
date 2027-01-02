@@ -173,7 +173,7 @@ try {
     await page.waitForSelector('.msg:has-text("User defined commands")');
     await page.click('#menubar >> text=Hilfe');
     await page.click('.popup >> text=Über');
-    await page.waitForSelector('dialog:has-text("App 0.6.0, Docker 0.6.0")');
+    await page.waitForSelector('dialog:has-text("App 0.6.1, Docker 0.6.1")');
     await page.waitForFunction(() => document.querySelector('.about img').naturalWidth > 0);
     await page.click('dialog >> text=Schließen');
     await page.click('.user:has-text("peer")', { button: 'right' });
@@ -186,7 +186,7 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForSelector('dialog', { state: 'hidden' });
     peer.write('PRIVMSG zero :\x01VERSION\x01\r\n');
-    await heard(/VERSION NGpre-IRC-Client 0\.6\.0/);
+    await heard(/VERSION NGpre-IRC-Client 0\.6\.1/);
     assert.equal(await page.inputValue('#input'), '');
   });
 
@@ -536,6 +536,28 @@ try {
     await page.click('.tab:has-text("#NGPre.Talk")');
     await page.waitForSelector('.tab.query:not(.l2):not(.l3)');
     await shot(page, '4-chat');
+  });
+
+  await step('Zähler ist aus, fett und Erwähnung bleiben, einschaltbar für alle oder ein Fenster', async () => {
+    const tab = '.tab:has-text("#NGPre.Talk")';
+    await page.click('.tab.query');
+    peer.write('PRIVMSG #NGPre.Talk :addpre eins\r\nPRIVMSG #NGPre.Talk :addpre zwei\r\n');
+    await page.waitForSelector(`${tab}.l2`);
+    assert.equal(await page.evaluate((s) => getComputedStyle([...document.querySelectorAll('.tab')].find((t) => t.textContent.includes(s))).fontWeight, '#NGPre.Talk'), '600');
+    peer.write('PRIVMSG #NGPre.Talk :zero: hallo\r\n');
+    await page.waitForSelector(`${tab}.l3`);
+    assert.equal(await page.locator('.badge').count(), 0);
+    await page.click(tab, { button: 'right' });
+    await shot(page, 'zaehler');
+    await page.click('.popup >> text=Ungelesene zählen');
+    await page.waitForSelector(`${tab} .badge:has-text("3")`);
+    await page.click('#menubar >> text=Ansicht');
+    await page.click('.popup >> text=Ungelesene zählen');      // für alle an
+    await page.click(tab, { button: 'right' });
+    await page.click('.popup >> text=Ungelesene zählen');      // dieses eine aus
+    await page.waitForSelector(`${tab} .badge`, { state: 'detached' });
+    await page.click(tab);
+    await page.waitForSelector(`${tab}:not(.l3)`);
   });
 
   await step('Docker-Neustart: App verbindet sich selbst wieder', async () => {

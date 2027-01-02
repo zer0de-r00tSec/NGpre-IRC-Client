@@ -189,6 +189,36 @@ try {
     errors.length = 0;                // abgelehnte Verbindungen während des Neustarts
   });
 
+  await step('Zähler je Channel mit langem Druck', async () => {
+    await press('.tab:has-text("#zweiter")');
+    await page.tap('.popup >> text=Ungelesene zählen');
+    await page.waitForSelector('.popup', { state: 'detached' });
+    await press('.tab:has-text("#zweiter")');
+    await page.waitForSelector('.popup :text("✓ Ungelesene zählen")');
+    await page.tap('#log');
+  });
+
+  await step('Nach einem Docker-Update lädt sich die offene Seite neu', async () => {
+    await page.evaluate(() => { window.alt = true; });
+    await page.route('**/session', async (route) => {
+      const r = await route.fetch();
+      await route.fulfill({ response: r, json: { ...await r.json(), version: '99.0' } });
+    });
+    gw.kill('SIGTERM');
+    await page.waitForSelector('#banner:has-text("getrennt")');
+    await new Promise((r) => { if (gw.exitCode !== null) r(); else gw.on('exit', r); });
+    gw = gateway();
+    await up(webPort);
+    await page.waitForFunction(() => !window.alt, null, { timeout: 40000 });
+    await page.waitForSelector('#main:not([hidden])');
+    await press('.tab:has-text("#zweiter")');
+    await page.waitForSelector('.popup :text("✓ Ungelesene zählen")');
+    await page.tap('#log');
+    await page.waitForFunction(() => document.querySelector('#input').value === 'angefangener Satz');
+    await page.unroute('**/session');
+    errors.length = 0;
+  });
+
   await step('Hochkant kommt der Hinweis zum Drehen', async () => {
     const size = page.viewportSize();
     await page.setViewportSize({ width: 393, height: 780 });

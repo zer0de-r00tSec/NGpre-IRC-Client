@@ -6,7 +6,9 @@ import { PALETTE, readColor, strip } from './format.js';
 
 export { field };
 const api = window.ngpre;
-export const req = (op, args) => api.call('request', { op, args });
+export const req = (op, args) => api.call('request', { op, args }).catch((e) => {
+  throw /Unbekannter Befehl/.test(e.message) ? new Error('Das kann dein Docker noch nicht, er läuft mit einer älteren Version. Bitte aktualisiere ihn.') : e;
+});
 
 const LOGINS = [['none', 'Keine'], ['pass', 'Server-Passwort (BNC, ZNC)'], ['sasl', 'SASL'],
   ['scram-sha-256', 'SASL SCRAM-SHA-256'], ['scram-sha-512', 'SASL SCRAM-SHA-512'], ['sasl_external', 'SASL mit Zertifikat'],
@@ -86,7 +88,7 @@ export function networks(config, connect) {
 }
 
 export const UI = {
-  theme: 'auto', size: 14, times: true, timeformat: 'HH:mm:ss', users: true, modes: true, lag: 'both', notify: true, player: true, np: NP,
+  theme: 'auto', size: 14, times: true, timeformat: 'HH:mm:ss', users: true, modes: true, counter: false, lag: 'both', notify: true, player: true, np: NP,
 };
 
 export function settings(config, spans, info) {
@@ -95,7 +97,7 @@ export function settings(config, spans, info) {
   const f = {
     theme: el('select', {}, [['auto', 'Wie das System'], ['dark', 'Dunkel'], ['light', 'Hell']].map(([value, l]) => el('option', { value }, l))),
     size: text(ui.size, { type: 'number', min: 9, max: 28 }),
-    timeformat: text(ui.timeformat), times: box(ui.times), users: box(ui.users), modes: box(ui.modes), notify: box(ui.notify),
+    timeformat: text(ui.timeformat), times: box(ui.times), users: box(ui.users), modes: box(ui.modes), counter: box(ui.counter), notify: box(ui.notify),
     lag: el('select', {}, [['both', 'Zahl und Balken'], ['text', 'Nur Zahl'], ['bar', 'Nur Balken'], ['off', 'Aus']].map(([value, l]) => el('option', { value }, l))),
     font: text(style.now.font, { placeholder: 'Standard' }), player: box(ui.player), np: text(ui.np, { placeholder: NP }),
     quiet: box(Number(quiet)),
@@ -128,7 +130,7 @@ export function settings(config, spans, info) {
       el('div.cols', {}, field('Schriftart im Chat', fontBox(f.font)), field('Schriftgröße', f.size),
         field('Farben', f.theme), field('Laganzeige', f.lag),
         field('Zeitformat', f.timeformat)),
-      check('Uhrzeit anzeigen', f.times), check('Nickliste anzeigen', f.users), check('Channelmodi anzeigen', f.modes),
+      check('Uhrzeit anzeigen', f.times), check('Nickliste anzeigen', f.users), check('Channelmodi anzeigen', f.modes), check('Ungelesene Nachrichten zählen', f.counter),
       check('Bei Erwähnung oder privater Nachricht benachrichtigen', f.notify),
       check('Join, Part und Quit ausblenden', f.quiet),
       check('Spotify-Player oben rechts anzeigen', f.player),
@@ -150,7 +152,7 @@ export function settings(config, spans, info) {
       return req('config.set', {
         ui: {
           ...config.ui, theme: f.theme.value, size: Number(f.size.value) || UI.size,
-          timeformat: f.timeformat.value || UI.timeformat, times: f.times.checked, users: f.users.checked, modes: f.modes.checked, lag: f.lag.value, notify: f.notify.checked,
+          timeformat: f.timeformat.value || UI.timeformat, times: f.times.checked, users: f.users.checked, modes: f.modes.checked, counter: f.counter.checked, lag: f.lag.value, notify: f.notify.checked,
           player: f.player.checked, np: f.np.value.trim() || NP,
         },
         identity: Object.fromEntries(Object.entries(me).map(([k, i]) => [k, i.value.trim()])),

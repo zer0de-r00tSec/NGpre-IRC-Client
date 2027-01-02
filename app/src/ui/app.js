@@ -90,6 +90,10 @@ function applyState(st) {
   S.back = last && !last.open ? last.id : 0;     // dorthin zurück, sobald es wieder offen ist
   S.active = 0;
   if (typed && S.buffers.has(typedIn)) S.buffers.get(typedIn).draft = typed;
+  else if ((last || pick) && sessionStorage.entwurf) {      // Web-App nach einem Update, siehe bridge.js
+    (last || pick).draft = sessionStorage.entwurf;
+    sessionStorage.removeItem('entwurf');
+  }
   drawTree();
   if (pick) select(pick.id);
   st.asks.forEach(queueAsk);
@@ -164,6 +168,7 @@ const events = {
     if (b.last_read >= b.last_line) { b.unread = 0; b.level = 0; }
     drawTree();
   },
+  counter(e) { if (S.buffers.has(e.buffer)) S.buffers.get(e.buffer).counter = e.on; drawTree(); },
   topic: (e) => { S.buffers.get(e.buffer).topic = e.topic; drawHead(); },
   modes: (e) => { S.buffers.get(e.buffer).modes = e.modes; drawHead(); },
   parted: (e) => { S.buffers.get(e.buffer).joined = false; S.users.get(e.buffer)?.clear(); drawUsers(); drawTree(); },
@@ -253,6 +258,8 @@ const shown = () => {
 };
 
 let treeQueued = false;
+/** Zahl der ungelesenen Nachrichten: je Fenster eingestellt, sonst wie für alle. */
+const counts = (b) => Boolean(b.counter ?? S.ui.counter);
 function drawTree() {
   if (treeQueued) return;
   treeQueued = true;
@@ -265,7 +272,7 @@ function drawTree() {
       return el(cls, {
         role: 'treeitem', title: title(b), onclick: () => { S.back = 0; select(b.id); },
         oncontextmenu: (e) => { e.preventDefault(); openMenu(tabMenu(b), e.clientX, e.clientY); },
-      }, b.unread ? el('span.badge', {}, String(b.unread)) : null, title(b));
+      }, b.unread && counts(b) ? el('span.badge', {}, String(b.unread)) : null, title(b));
     }));
   });
 }
@@ -816,6 +823,8 @@ function tabMenu(b) {
       : { label: 'Betreten', hint: '/join', run: () => put(`/join ${b.name}`) }] : []),
     { label: 'Im Verlauf suchen', run: () => { select(b.id); openSearch(); } },
     { label: 'Als gelesen markieren', run: () => ask('read', { buffer: b.id, line: b.last_line }) },
+    { label: 'Ungelesene zählen', check: counts(b), help: 'Nur für dieses Fenster. Für alle: Ansicht > Ungelesene zählen',
+      run: () => { const on = !counts(b); ask('counter', { buffer: b.id, on: on === S.ui.counter ? null : on }); } },
     '-', { label: 'Schließen', off: !b.open || (b.kind === 'server' && others), run: () => ask('close', { buffer: b.id }) },
   ];
 }
@@ -835,6 +844,7 @@ const MENUBAR = [
   ['Ansicht', () => [
     { label: 'Nickliste', check: S.ui.users, run: () => toggle('users') },
     { label: 'Channelmodi', check: S.ui.modes, run: () => toggle('modes') },
+    { label: 'Ungelesene zählen', check: S.ui.counter, run: () => toggle('counter') },
     { label: 'Laganzeige', check: S.ui.lag !== 'off', run: () => ask('config.set', { ui: { ...S.config.ui, lag: S.ui.lag === 'off' ? 'both' : 'off' } }) },
     { label: 'Spotify-Player', check: S.ui.player, run: () => toggle('player') },
     { label: 'Uhrzeit', check: S.ui.times, run: () => toggle('times') },

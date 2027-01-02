@@ -16,13 +16,14 @@ let retry = null;
 let delay = 1000;
 let next = 1;
 let version = '';
+let loaded = '';                // Version, aus der diese Seite stammt
 const pending = new Map();
 
 async function session() {
   const r = await fetch('/session', { cache: 'no-store', signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw new Error('Der Docker ist nicht erreichbar.');
   const s = await r.json();
-  if (s.version) version = s.version;
+  if (s.version) { loaded ||= s.version; version = s.version; }
   return s;
 }
 
@@ -76,7 +77,7 @@ function again(now = false) {
   retry = setTimeout(async () => {
     try {
       const { ok } = await session();
-      if (!wanted || ws) return;
+      if (!wanted || ws || renew()) return;
       if (!ok) { ended('Anmeldung abgelaufen. Bitte neu anmelden.'); return; }
       await open();
     } catch {
@@ -85,6 +86,17 @@ function again(now = false) {
       again();
     }
   }, now ? 0 : delay);
+}
+
+/** Nach einem Update des Dockers ist die offene Seite noch die alte: neu laden, sobald kein Fenster mehr offen ist. */
+function renew() {
+  const dialog = document.querySelector('#dialog');
+  if (version === loaded) return false;
+  if (dialog.open) { dialog.addEventListener('close', () => setTimeout(renew), { once: true }); return false; }
+  const input = document.querySelector('#input');
+  if (input.value) sessionStorage.entwurf = input.value;
+  location.reload();
+  return true;
 }
 
 function request(op, args = {}) {

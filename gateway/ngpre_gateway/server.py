@@ -237,6 +237,12 @@ class Gateway:
         elif op == "read":
             store.mark_read(int(msg["buffer"]), int(msg["line"]))
             self.emit({"ev": "read", "buffer": int(msg["buffer"]), "line": int(msg["line"])})
+        elif op == "counter":
+            on = msg.get("on")
+            if on not in (True, False, None):
+                raise Refused("Ungültige Angabe")
+            store.set_counter(int(msg["buffer"]), on)
+            self.emit({"ev": "counter", "buffer": int(msg["buffer"]), "on": on})
         elif op in ("focus", "close"):
             core.send({"op": op, "sid": self._sid(msg)})
         elif op == "buffer.delete":
