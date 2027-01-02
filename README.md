@@ -64,7 +64,7 @@ Ein eigenes Fenster für Windows, Linux und macOS. Die App läuft auf deinem PC 
 
 ### App holen
 
-Lade die Datei für dein System unter [Releases](https://github.com/zer0de-r00tSec/NGpre-IRC-Client/releases/latest). Installiert wird nichts, du startest sie direkt:
+Lade die Datei für dein System unter [Releases](https://github.com/zer0de-r00tSec/NGpre-IRC-Client/releases/latest). Installieren musst du nichts, du startest sie direkt:
 
 | System | Datei | Starten |
 |---|---|---|
@@ -74,6 +74,17 @@ Lade die Datei für dein System unter [Releases](https://github.com/zer0de-r00tS
 | Android | `NGpre-IRC-…-android.apk` | Siehe [Handy](#3-handy-freiwillig) |
 
 Die Warnungen kommen, weil die Programme nicht bei Microsoft und Apple angemeldet sind. `SHA256SUMS.txt` enthält die Prüfsummen.
+
+**Linux mit Eintrag im Startmenü:** Lege das AppImage in einen Ordner und starte dort die
+[install.sh](https://github.com/zer0de-r00tSec/NGpre-IRC-Client/blob/main/app/install.sh), ohne sudo davor:
+
+```sh
+wget https://raw.githubusercontent.com/zer0de-r00tSec/NGpre-IRC-Client/main/app/install.sh
+bash install.sh
+```
+
+Die App landet in `/opt/ngpre-irc` und im Startmenü unter Internet. Zum Aktualisieren legst du das neue AppImage dazu und
+startest das Skript noch einmal. `bash install.sh --remove` entfernt alles wieder, deine Einstellungen bleiben.
 
 ### Anmelden
 
