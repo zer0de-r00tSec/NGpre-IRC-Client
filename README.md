@@ -64,20 +64,9 @@ Ein eigenes Fenster für Windows, Linux und macOS. Die App läuft auf deinem PC 
 
 ### App holen
 
-**Fertige Programme** baut GitHub für alle drei Systeme: unter
-[Actions > App bauen](https://github.com/zer0de-r00tSec/NGpre-IRC-Client/actions/workflows/app.yml) den neuesten erfolgreichen Lauf
-öffnen und unten bei **Artifacts** laden. Dafür musst du bei GitHub angemeldet sein. Die Programme sind nicht signiert, deshalb
-fragen Windows und macOS beim ersten Start nach.
-
-**Aus dem Quelltext** geht es mit Node.js 22, auf dem PC und nicht auf dem Server:
-
-```sh
-git clone https://github.com/zer0de-r00tSec/NGpre-IRC-Client.git
-cd NGpre-IRC-Client/app
-npm ci
-npm start                # startet die App
-npm run dist             # baut ein Programm für dein System nach dist/
-```
+Fertige Programme für Windows, Linux und macOS gibt es unter [Releases](https://github.com/zer0de-r00tSec/NGpre-IRC-Client/releases).
+**Die Downloads kommen mit dem ersten Release.** Die Programme sind nicht signiert, deshalb fragen Windows und macOS beim ersten
+Start nach. Wer nicht warten will, startet die App [aus dem Quelltext](#app-aus-dem-quelltext).
 
 ### Anmelden
 
@@ -139,7 +128,7 @@ Der Server liefert auf Wunsch dieselbe Oberfläche als Web-App, ausgelegt aufs Q
    antwortet dann zusätzlich auf Port 7698, nur per HTTPS.
 2. Das Handy muss dem Zertifikat vertrauen. Am einfachsten geht das mit einer eigenen Domain und einem Reverse-Proxy.
 3. **iPhone:** Adresse in Safari öffnen, **Teilen > Zum Home-Bildschirm**, dann über das neue Symbol starten und anmelden.
-   **Android:** die APK installieren und die Adresse eintragen, oder in Chrome **Zum Startbildschirm hinzufügen**.
+   **Android:** die APK aus den [Releases](https://github.com/zer0de-r00tSec/NGpre-IRC-Client/releases) installieren und die Adresse eintragen (kommt mit dem ersten Release), oder in Chrome **Zum Startbildschirm hinzufügen**.
 
 Langes Drücken ersetzt den Rechtsklick. `☰` und `☺` oben klappen die Channels und die Nickliste ein und aus. Spotify und
 Benachrichtigungen gibt es nur in der Desktop-App: Im Hintergrund schläft die Web-App, der Verlauf ist beim Öffnen wieder da.
@@ -159,11 +148,6 @@ Port 7697 der Desktop-App gehört nicht ins Internet und braucht keine Freigabe.
 Ohne weitere Angabe zählen alle Fehlversuche über den Proxy gemeinsam: Rät jemand Passwörter, kannst auch du dich vorübergehend
 nicht neu anmelden; wer angemeldet ist, bleibt es. Mit der Adresse des Proxys unter `web.trusted_proxies` wird nur der Angreifer
 gesperrt. Trage dort nichts ein, was nicht selbst `X-Forwarded-For` setzt.
-
-### Android-App bauen
-
-`android/build.sh` baut die APK ohne Android Studio. Updates müssen mit demselben Schlüssel signiert sein. Für die Action
-"App bauen" legst du ihn als Secrets `ANDROID_KEYSTORE` (base64) und `ANDROID_KEYSTORE_PASS` ab.
 
 ## Server einstellen
 
@@ -233,6 +217,25 @@ NGPRE_CORE=/pfad/zu/ngpre-core pytest tests/test_importer.py tests/test_menus.py
 NGPRE_CORE=/pfad/zu/ngpre-core node web/test/web.mjs   # bedient die Web-App, braucht Playwright
 cd app && npm test && npm run test:e2e           # bedient die echte App, braucht NGPRE_CORE und xvfb
 ```
+
+### App aus dem Quelltext
+
+Braucht Node.js 22, auf dem PC und nicht auf dem Server:
+
+```sh
+git clone https://github.com/zer0de-r00tSec/NGpre-IRC-Client.git
+cd NGpre-IRC-Client/app
+npm ci
+npm start                # startet die App
+npm run dist             # baut ein Programm für dein System nach dist/
+```
+
+Die Action "App bauen" baut auf GitHub die Programme für alle drei Systeme und die APK.
+
+### Android-App bauen
+
+`android/build.sh` baut die APK ohne Android Studio. Updates müssen mit demselben Schlüssel signiert sein. Für die Action
+"App bauen" legst du ihn als Secrets `ANDROID_KEYSTORE` (base64) und `ANDROID_KEYSTORE_PASS` ab.
 
 ## Lizenz
 

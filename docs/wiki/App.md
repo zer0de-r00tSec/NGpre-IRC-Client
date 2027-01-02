@@ -3,10 +3,9 @@
 Die App ist das Fenster, in dem du schreibst. Sie läuft auf deinem PC und braucht einen laufenden Server:
 [Docker Compose](Docker) oder [Unraid](Unraid).
 
-Die Programme für Windows, Linux und macOS baut GitHub: unter
-[Actions > App bauen](https://github.com/zer0de-r00tSec/NGpre-IRC-Client/actions/workflows/app.yml) den neuesten Lauf öffnen
-und unten bei **Artifacts** laden (dafür musst du bei GitHub angemeldet sein). Sie sind nicht signiert, deshalb warnen
-Windows und macOS beim ersten Start.
+Fertige Programme für Windows, Linux und macOS gibt es unter [Releases](https://github.com/zer0de-r00tSec/NGpre-IRC-Client/releases).
+**Die Downloads kommen mit dem ersten Release.** Die Programme sind nicht signiert, deshalb fragen Windows und macOS beim ersten
+Start nach.
 
 ## Anmelden
 
