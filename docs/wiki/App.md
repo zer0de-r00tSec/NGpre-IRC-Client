@@ -3,9 +3,16 @@
 Die App ist das Fenster, in dem du schreibst. Sie läuft auf deinem PC und braucht einen laufenden Server:
 [Docker Compose](Docker) oder [Unraid](Unraid).
 
-Fertige Programme für Windows, Linux und macOS gibt es unter [Releases](https://github.com/zer0de-r00tSec/NGpre-IRC-Client/releases).
-**Die Downloads kommen mit dem ersten Release.** Die Programme sind nicht signiert, deshalb fragen Windows und macOS beim ersten
-Start nach.
+Lade die Datei für dein System unter [Releases](https://github.com/zer0de-r00tSec/NGpre-IRC-Client/releases/latest). Installiert wird nichts, du startest sie direkt:
+
+| System | Datei | Starten |
+|---|---|---|
+| Linux | `NGpre-IRC-…-linux-x86_64.AppImage` | Einmal ausführbar machen (`chmod +x`), dann doppelklicken |
+| Windows | `NGpre-IRC-…-win-x64-portable.exe` | Doppelklicken. Warnt Windows, auf **Weitere Informationen > Trotzdem ausführen** |
+| macOS | `NGpre-IRC-…-mac-arm64.dmg` (Apple-Chip) oder `-mac-x64.dmg` (Intel) | Öffnen und die App herausziehen. Blockt macOS sie, **Systemeinstellungen > Datenschutz & Sicherheit > Dennoch öffnen** |
+| Android | `NGpre-IRC-…-android.apk` | Siehe [Handy](Handy) |
+
+Die Warnungen kommen, weil die Programme nicht bei Microsoft und Apple angemeldet sind. `SHA256SUMS.txt` enthält die Prüfsummen.
 
 ## Anmelden
 
