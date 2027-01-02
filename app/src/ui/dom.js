@@ -193,8 +193,11 @@ export function palette(node, { colors, names, value, read, take, own, reset }) 
   (node.closest('dialog') || document.body).append(board);
   const r = node.getBoundingClientRect();
   const { offsetWidth: w, offsetHeight: h } = board;
-  const top = r.bottom + 6 + h <= innerHeight ? r.bottom + 6 : r.top - h - 6;
-  Object.assign(board.style, { left: `${Math.max(6, Math.min(innerWidth - w - 6, r.left))}px`, top: `${Math.max(6, Math.min(innerHeight - h - 6, top))}px` });
+  // Unten kein Platz: daneben, damit Feld und Vorschau frei bleiben
+  const below = r.bottom + 6 + h <= innerHeight;
+  const top = below ? r.bottom + 6 : innerHeight - h - 6;
+  const left = below ? r.left : r.right + 12 + w <= innerWidth ? r.right + 12 : r.left - w - 12;
+  Object.assign(board.style, { left: `${Math.max(6, Math.min(innerWidth - w - 6, left))}px`, top: `${Math.max(6, Math.min(innerHeight - h - 6, top))}px` });
   ($('.sel', board) || board).focus({ preventScroll: true });      // sonst schließt Esc das ganze Fenster
 }
 for (const name of ['pointerdown', 'wheel']) document.addEventListener(name, (e) => { if (board && !board.contains(e.target)) shutPalette(); }, { passive: true });

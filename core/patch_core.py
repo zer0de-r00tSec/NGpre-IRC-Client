@@ -126,6 +126,11 @@ static int handle_fishlim(char *word[], char *word_eol[], void *userdata) {
     replace(plugin, "void\nplugin_kill_all (void)", "static gboolean plugins_quiet = FALSE;\n\nvoid\nplugin_kill_all (void)")
     replace(plugin, "zoitechat_print (zoitechat_plugin *ph, const char *text)\n{\n",
             "zoitechat_print (zoitechat_plugin *ph, const char *text)\n{\n\tif (plugins_quiet)\n\t\treturn;\n")
+    # the app colours lines by what they are: tell the front end which text event a line comes from
+    text = src / "src/common/text.c"
+    replace(text, "\tdisplay_event (sess, index, word, stripcolor_args, timestamp);",
+            "\tngpre_event = te[index].name;\n\tdisplay_event (sess, index, word, stripcolor_args, timestamp);\n\tngpre_event = NULL;")
+    replace(text, "static void\ndisplay_event_string (", "const char *ngpre_event = NULL;\n\nstatic void\ndisplay_event_string (")
     # the message of the day keeps its own colours instead of being blue from end to end
     replace(src / "src/common/textevents.in", "XP_TE_MOTD\npevt_servertext_help\n%C02*%O$t%C02$1%O\n",
             "XP_TE_MOTD\npevt_servertext_help\n%C02*%O$t$1\n")

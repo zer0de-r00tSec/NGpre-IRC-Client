@@ -38,7 +38,7 @@ def pair(tmp_path_factory):
         proc = start()
         app = App(port, password=PASSWORD)
         app.port, app.proc, app.start = port, proc, start
-        assert "NGpre-IRC-Server 0.6.2 startet" in (d / "log").read_text().splitlines()[0]
+        assert "NGpre-IRC-Server 0.6.3 startet" in (d / "log").read_text().splitlines()[0]
         if not any(b["name"] == "#lobby" for b in app.state["open"]):
             app.wait(lambda e: e["ev"] == "buffer.open" and e["name"] == "#lobby")
         apps.append(app)
@@ -77,6 +77,19 @@ def test_counter_per_window_is_kept(pair):
     assert not anna.ask("counter", buffer=lobby, on="ja")["ok"]
 
 
+def test_lines_name_their_kind(pair):
+    anna, bernd, _ = pair
+    lobby = anna.buffer("#lobby")
+    bernd.ask("input", buffer=bernd.buffer("#lobby"), text="sorte eins")
+    bernd.ask("input", buffer=bernd.buffer("#lobby"), text="/notice #lobby sorte zwei")
+    bernd.ask("input", buffer=bernd.buffer("#lobby"), text="/me sorte drei")
+    anna.ask("input", buffer=lobby, text="sorte vier")
+    anna.line("sorte drei")
+    kinds = {ln["text"].split("sorte ")[1].strip("\x0f"): ln["kind"] for ln in anna.ask("history", buffer=lobby, limit=50)["lines"]
+             if "sorte " in ln["text"]}
+    assert kinds == {"eins": "say", "zwei": "announce", "drei": "action", "vier": "own"}
+
+
 def test_key_exchange_and_encrypted_query(pair):
     anna, bernd, ircd = pair
     anna.ask("input", buffer=anna.buffer("#lobby"), text="/query bernd")
@@ -105,7 +118,7 @@ def test_user_list_modes_lag_name_and_modules(pair):
     users = {u["nick"]: u["prefix"] for u in anna.ask("users", buffer=lobby)["users"]}
     assert users == {"anna": "@", "bernd": ""}
     anna.ask("input", buffer=lobby, text="/sysinfo client")
-    assert "NGpre-IRC-Client 0.6.2" in anna.line("Client")["text"]
+    assert "NGpre-IRC-Client 0.6.3" in anna.line("Client")["text"]
     anna.ask("input", buffer=lobby, text="/setkey #extra cbc:geheim")
     anna.line("Stored key for #extra")
     state = anna.ask("modules")
@@ -219,3 +232,9 @@ def test_each_network_disconnects_alone(pair):
     assert any("bin noch da" in t for t in texts(anna, anna.buffer("#zwei"), 1))
     online = {s["network"]: bool(s.get("connected")) for s in App(anna.port, password=PASSWORD).state["servers"]}
     assert online == {"Echo": False, "Zwei": True}
+
+
+def test_every_event_of_the_core_has_a_known_kind():
+    from ngpre_gateway.kinds import BY_EVENT, KINDS, kind_of
+    assert len(BY_EVENT) == sum(len(v) for v in KINDS.values())
+    assert [kind_of(e) for e in ("WhoIs End", "DCC Stall", "Irgendwas", None)] == ["info", "error", "server", ""]

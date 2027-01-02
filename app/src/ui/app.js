@@ -4,7 +4,7 @@ import { complete, links, parse, sortUsers, strip, time } from './format.js';
 import { botItems, entries, COMMANDS, SLASH, words } from './menus.js';
 import { announce } from './announce.js';
 import { player } from './player.js';
-import { style } from './style.js';
+import { statusOf, style } from './style.js';
 import { lines as infoLines, SYSINFO } from './sysinfo.js';
 
 const api = window.ngpre;
@@ -339,7 +339,8 @@ log.addEventListener('dblclick', (e) => { if (nearLine(e)) { e.preventDefault();
 function lineEl(ln) {
   const tab = ln.text.indexOf('\t');
   const who = tab < 0 ? '' : ln.text.slice(0, tab);
-  return el(`div.ln${ln.level === 3 ? '.hl' : ''}`, { 'data-id': ln.id, 'data-ts': ln.ts },
+  const kind = ln.kind || (/^</.test(strip(who)) ? 'say' : '');      // ältere Zeilen nennen ihre Art nicht
+  return el(`div.ln${ln.level === 3 ? '.hl' : ''}${kind ? `.k-${kind}` : ''}`, { 'data-id': ln.id, 'data-ts': ln.ts },
     el('time', { title: new Date(ln.ts * 1000).toLocaleString('de-DE') }, time(ln.ts, S.ui.timeformat)),
     el('span.who', {}, fit(who)), el('span.msg', {}, spans(ln.text.slice(tab + 1))));
 }
@@ -675,7 +676,7 @@ function drawUsers() {
     const list = sortUsers(S.users.get(b.id)?.values() || [], serverOf(b)?.nick_prefixes);
     const ops = list.filter((u) => u.prefix && !'+%'.includes(u.prefix)).length;
     $('#usercount').textContent = `${list.length} Nutzer, ${ops} Ops`;
-    $('#userlist').replaceChildren(...list.map((u) => el(`button.user${u.away ? '.away' : ''}${u.nick === selNick ? '.sel' : ''}`, {
+    $('#userlist').replaceChildren(...list.map((u) => el(`button.user.${statusOf(u.prefix)}${u.away ? '.away' : ''}${u.nick === selNick ? '.sel' : ''}`, {
       'data-nick': u.nick, role: 'option', title: u.host ? `${u.nick}!${u.host}` : u.nick,
     }, el('b', {}, u.prefix || ''), u.nick)));
   });

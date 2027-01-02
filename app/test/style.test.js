@@ -12,9 +12,12 @@ test('Stil: nur Bekanntes kommt durch', () => {
   const png = 'data:image/png;base64,iVBORw0KGgo=';
   const s = checkStyle({ format: 'ngpre-stil', font: 'Fira Code', uiFont: 'x"; } body{', colors: { bg: '#112233', fg: 'url(http://x)', boese: '#000000' },
     image: png, imageName: 'a\nb.png', zoom: 9999, x: -4, panel: 900, opacity: 1, fit: 'quatsch', extra: 1 });
-  assert.deepEqual(s, { format: 'ngpre-stil', version: 1, theme: 'auto', font: 'Fira Code', uiFont: '', colors: { bg: '#112233' }, image: png, imageName: 'ab.png', fit: 'cover', zoom: 400, x: 0, y: 50, veil: 0, opacity: 30 });
+  assert.deepEqual(s, { format: 'ngpre-stil', version: 1, theme: 'auto', font: 'Fira Code', uiFont: '', status: true, colors: { bg: '#112233' }, image: png, imageName: 'ab.png', fit: 'cover', zoom: 400, x: 0, y: 50, veil: 0, opacity: 30 });
   assert.equal(checkStyle({ format: 'ngpre-stil', image: 'https://example.org/x.png' }).image, '');
   assert.equal(checkStyle({ format: 'ngpre-stil', image: 'data:image/svg+xml;base64,AAAA' }).image, '');
+  // Stile aus älteren Versionen behalten ihre Farben, auch die der Palette
+  assert.deepEqual(checkStyle({ format: 'ngpre-stil', colors: { irc4: '#ff0000', 'line-nick': '#00ff00' } }).colors, { 'line-nick': '#00ff00', irc4: '#ff0000' });
+  assert.equal(checkStyle({ format: 'ngpre-stil', status: false }).status, false);
   assert.throws(() => checkStyle({ colors: {} }));
   assert.deepEqual(checkStyle(emptyStyle()), emptyStyle());
   assert.match(imageUrl(Buffer.from('\x89PNG\r\n\x1a\n1234', 'latin1')), /^data:image\/png;base64,/);

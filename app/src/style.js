@@ -1,7 +1,10 @@
 // Stil der Oberfläche: Schrift, Farben, Hintergrund. Liegt je Gerät in stil.json, Export und Import nutzen dasselbe Format.
 export const FORMAT = 'ngpre-stil';
 export const MAX_IMAGE = 12 * 1024 * 1024;
-const KEYS = ['bg', 'bg2', 'bg3', 'line', 'fg', 'dim', 'accent', 'accent-bg', 'hl', 'msg', 'bad', ...Array.from({ length: 16 }, (_, i) => `irc${i}`)];
+/** Farben der einzelnen Gruppen; style.css legt fest, wovon jede ohne eigene Wahl abstammt. */
+const PARTS = ['time', 'nick', 'nick-own', 'say', 'own', 'hit', 'action', 'notice', 'announce', 'link', 'join', 'part', 'quit', 'rename', 'mode', 'kick', 'topic',
+  'motd', 'server', 'info', 'error', 'st-q', 'st-a', 'st-o', 'st-h', 'st-v', 'st-n', 'away', 'tab', 'input', 'line-nick', 'line-day', 'line-new', 'line-pane', 'line-box'];
+const KEYS = [...PARTS, 'bg', 'bg2', 'bg3', 'line', 'fg', 'dim', 'accent', 'accent-bg', 'hl', 'msg', 'bad', ...Array.from({ length: 16 }, (_, i) => `irc${i}`)];
 
 /** Prüft einen Stil und lässt nur Bekanntes durch; fremde Dateien können so nichts einschleusen. */
 export function checkStyle(raw) {
@@ -14,7 +17,7 @@ export function checkStyle(raw) {
     && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(raw.image) ? raw.image : '';
   return {
     format: FORMAT, version: 1, theme: ['auto', 'dark', 'light'].includes(raw.theme) ? raw.theme : 'auto',
-    font: font(raw.font), uiFont: font(raw.uiFont), colors, image,
+    font: font(raw.font), uiFont: font(raw.uiFont), status: raw.status !== false, colors, image,
     imageName: image && typeof raw.imageName === 'string' ? raw.imageName.replace(/[\x00-\x1f\x7f]/g, '').slice(0, 120) : '',
     fit: ['cover', 'contain', 'stretch', 'tile', 'center'].includes(raw.fit) ? raw.fit : 'cover',
     zoom: range(raw.zoom, 10, 400, 100), x: range(raw.x, 0, 100, 50), y: range(raw.y, 0, 100, 50),

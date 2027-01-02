@@ -13,6 +13,7 @@ from typing import Any, Callable, Iterable
 
 from .config import ClientConfig
 from .crypto import write_private
+from .kinds import kind_of
 from .store import Store
 
 log = logging.getLogger("ngpre.core")
@@ -212,10 +213,11 @@ class Core:
         buffer, users = sess["buffer"], sess["users"]
         out = {k: v for k, v in ev.items() if k != "sid"} | {"buffer": buffer}
         if kind == "print":
+            what = kind_of(ev.get("event"))
             for text in ev["text"].rstrip("\n").split("\n"):
-                line = self.store.add_line(buffer, ev["ts"], ev["level"], text)
+                line = self.store.add_line(buffer, ev["ts"], ev["level"], text, what)
                 self.emit({"ev": "line", "buffer": buffer, "id": line, "ts": ev["ts"],
-                           "level": ev["level"], "text": text})
+                           "level": ev["level"], "kind": what, "text": text})
             return
         if kind == "session.close":
             del self.sessions[ev["sid"]]

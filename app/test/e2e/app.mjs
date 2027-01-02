@@ -173,7 +173,7 @@ try {
     await page.waitForSelector('.msg:has-text("User defined commands")');
     await page.click('#menubar >> text=Hilfe');
     await page.click('.popup >> text=Über');
-    await page.waitForSelector('dialog:has-text("App 0.6.2, Docker 0.6.1")');
+    await page.waitForSelector('dialog:has-text("App 0.6.3, Docker 0.6.3")');
     await page.waitForFunction(() => document.querySelector('.about img').naturalWidth > 0);
     await page.click('dialog >> text=Schließen');
     await page.click('.user:has-text("peer")', { button: 'right' });
@@ -186,7 +186,7 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForSelector('dialog', { state: 'hidden' });
     peer.write('PRIVMSG zero :\x01VERSION\x01\r\n');
-    await heard(/VERSION NGpre-IRC-Client 0\.6\.2/);
+    await heard(/VERSION NGpre-IRC-Client 0\.6\.3/);
     assert.equal(await page.inputValue('#input'), '');
   });
 
@@ -294,7 +294,7 @@ try {
     const r = await page.locator('dialog').boundingBox();    // jedes Fenster startet in der Mitte
     const [w, h] = await page.evaluate(() => [innerWidth, innerHeight]);
     assert.ok(Math.abs(r.x + r.width / 2 - w / 2) < 2 && Math.abs(r.y + r.height / 2 - h / 2) < 2, JSON.stringify(r));
-    await page.locator('dialog .swatches input').nth(6).fill('#ff00aa');
+    await page.locator('[data-swatch=accent] input').fill('#ff00aa');
     await page.locator('dialog .combo input').first().fill('');
     await page.locator('dialog .combo button').first().click();
     await page.waitForSelector('.drop button >> nth=3');
@@ -306,16 +306,18 @@ try {
     await shot(page, '7-stil');
     // Klick in die Vorschau wählt das passende Farbfeld
     const spot = async (where, want, position) => {
+      if (await page.locator('.palette').count()) await page.keyboard.press('Escape');      // liegt sonst darüber
       await page.click(`.mini ${where}`, position ? { position } : {});
       await page.waitForFunction((k) => { const c = document.querySelector('.picked'); return c?.dataset.swatch === k && document.querySelector('.palette'); }, want);
       assert.equal(await page.locator('.picked').count(), 1);
       assert.equal(await page.locator('.palette').count(), 1);
     };
-    for (const [where, want] of [['>> text=Warnung', 'bad'], ['>> text=Knopf', 'bg3'], ['>> text=Textzeile', 'fg'], ['>> text="#NGPre.Talk"', 'accent-bg'], ['>> text="<zer0>"', 'irc2'], ['[data-key=irc15]', 'irc15']]) await spot(where, want);
-    await spot('.side.r', 'bg2', { x: 60, y: 90 });
-    await spot('.text', 'bg', { x: 200, y: 96 });
-    await spot('.foot', 'line', { x: 100, y: 0 });
-    await spot('.text >> text=Warnung', 'bad');
+    for (const [where, want] of [['>> text=Warnung', 'bad'], ['>> text=Knopf', 'bg3'], ['>> text=Textzeile', 'input'], ['>> text="#NGPre.Talk"', 'accent-bg'], ['>> text="<Anna>"', 'nick'], ['>> text="<zer0>"', 'nick-own'],
+      ['>> text="20:15" >> nth=0', 'time'], ['>> text=Notice', 'notice'], ['>> text=Ansage', 'announce'], ['>> text=@zer0', 'st-o'], ['>> text=Samstag', 'line-day'],
+      ['i >> nth=2', 'line-nick'], ['>> text=Fehler', 'error']]) await spot(where, want);
+    await spot('.side.r', 'bg2', { x: 60, y: 190 });
+    await spot('.foot', 'line-pane', { x: 100, y: 0 });
+    await spot('.bar >> text=Warnung', 'bad');
     await shot(page, '7-palette');
     const bad = await v('--bad');
     await page.click('.palette .base >> text="4"');        // IRC-Farbe per Klick
@@ -536,6 +538,37 @@ try {
     await page.click('.tab:has-text("#NGPre.Talk")');
     await page.waitForSelector('.tab.query:not(.l2):not(.l3)');
     await shot(page, '4-chat');
+  });
+
+  await step('Jede Gruppe hat ihre Farbe, die Nickliste färbt nach Status', async () => {
+    peer.write('NOTICE #NGPre.Talk :ansage an alle\r\nNOTICE zero :nur an dich\r\nPRIVMSG #NGPre.Talk :ganz \x0304rot\x03 normal\r\n');
+    await page.click('.tab:has-text("#NGPre.Talk")');
+    await page.waitForSelector('.tab.active:has-text("#NGPre.Talk")');
+    await page.fill('#input', 'eigene zeile');
+    await page.press('#input', 'Enter');
+    await page.waitForSelector('.k-own .msg:has-text("eigene zeile")');
+    peer.write('PART #NGPre.Talk\r\nJOIN #NGPre.Talk\r\n');
+    await page.waitForSelector('.k-join');
+    const css = (sel, what = 'color') => page.evaluate(([q, w]) => getComputedStyle([...document.querySelectorAll(q)].at(-1))[w], [sel, what]);
+    await page.waitForSelector('.k-announce .msg:has-text("ansage an alle")');
+    await page.waitForSelector('.k-say .msg span >> text=rot');
+    const red = await css('.k-say .msg span:nth-child(2)');
+    await page.click('#menubar >> text=Einstellungen');
+    await page.click('.popup >> text=Farben, Schrift');
+    const set = { time: '#010101', nick: '#020202', say: '#030303', own: '#040404', announce: '#050505', join: '#060606', 'st-o': '#070707', 'line-nick': '#080808', 'nick-own': '#090909' };
+    for (const [key, value] of Object.entries(set)) await page.locator(`[data-swatch="${key}"] input`).fill(value);
+    const n = (i) => `rgb(${i}, ${i}, ${i})`;
+    const seen = async () => [await css('.ln time'), await css('.k-say .who span'), await css('.k-say .msg span'), await css('.k-own .msg span'), await css('.k-announce .msg span'), await css('.k-join .msg span'),
+      await css('.user.st-o'), await css('.ln .who', 'borderRightColor'), await css('.k-own .who span')];
+    assert.deepEqual(await seen(), [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n));
+    assert.equal(await css('.k-say .msg span:nth-child(2)'), red, 'eigene Farben einer Nachricht bleiben');
+    assert.equal(await css('.mini .sep.new', 'color'), await page.evaluate(() => getComputedStyle(document.querySelector('.mini .sep.new'), '::before').borderTopColor));
+    await shot(page, 'gruppen');
+    await page.uncheck('dialog >> text=Nicks nach Status färben');
+    assert.notEqual(await css('.user.st-o'), n(7));
+    await page.click('dialog >> text=Abbrechen');
+    await page.waitForFunction(() => !document.documentElement.classList.contains('c-own'));
+    assert.notEqual(await css('.ln time'), n(1));
   });
 
   await step('Zähler ist aus, fett und Erwähnung bleiben, einschaltbar für alle oder ein Fenster', async () => {

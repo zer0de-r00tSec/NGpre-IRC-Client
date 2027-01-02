@@ -355,6 +355,8 @@ fe_set_lag (server *serv, long lag)
 
 /* ---------- text ---------- */
 
+extern const char *ngpre_event;	/* text.c, name of the text event being shown */
+
 void
 fe_print_text (struct session *sess, char *text, time_t stamp,
 			   gboolean no_activity)
@@ -374,6 +376,8 @@ fe_print_text (struct session *sess, char *text, time_t stamp,
 	put_str (b, "text", text);
 	put_int (b, "ts", stamp ? stamp : time (NULL));
 	put_int (b, "level", level);
+	if (ngpre_event)
+		put_str (b, "event", ngpre_event);
 	out_send (b);
 }
 

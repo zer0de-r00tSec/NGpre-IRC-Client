@@ -38,6 +38,8 @@ class Store:
         self.db.executescript(SCHEMA)
         if "counter" not in {r["name"] for r in self.db.execute("PRAGMA table_info(buffers)")}:       # since 0.6.1
             self.db.execute("ALTER TABLE buffers ADD COLUMN counter INTEGER")
+        if "kind" not in {r["name"] for r in self.db.execute("PRAGMA table_info(lines)")}:            # since 0.6.3
+            self.db.execute("ALTER TABLE lines ADD COLUMN kind TEXT NOT NULL DEFAULT ''")
 
     def commit(self) -> None:
         self.db.commit()
@@ -75,12 +77,12 @@ class Store:
         self.db.execute("DELETE FROM buffers WHERE id=?", (buffer,))
 
     # --- lines
-    def add_line(self, buffer: int, ts: int, level: int, text: str) -> int:
-        return self.db.execute("INSERT INTO lines(buffer,ts,level,body) VALUES(?,?,?,?)",
-                               (buffer, ts, level, self.vault.seal_line(text, buffer))).lastrowid
+    def add_line(self, buffer: int, ts: int, level: int, text: str, kind: str = "") -> int:
+        return self.db.execute("INSERT INTO lines(buffer,ts,level,kind,body) VALUES(?,?,?,?,?)",
+                               (buffer, ts, level, kind, self.vault.seal_line(text, buffer))).lastrowid
 
     def _line(self, r: sqlite3.Row) -> dict[str, Any]:
-        return {"id": r["id"], "ts": r["ts"], "level": r["level"],
+        return {"id": r["id"], "ts": r["ts"], "level": r["level"], "kind": r["kind"],
                 "text": self.vault.open_line(r["body"], r["buffer"])}
 
     def history(self, buffer: int, before: int = 0, after: int = 0, limit: int = 200) -> dict[str, Any]:

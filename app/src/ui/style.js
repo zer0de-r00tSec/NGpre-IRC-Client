@@ -4,9 +4,22 @@ const root = document.documentElement;
 
 export const BASIC = [['bg', 'Chat'], ['bg2', 'Leisten'], ['bg3', 'Knöpfe'], ['line', 'Linien'], ['fg', 'Text'], ['dim', 'Nebentext'],
   ['accent', 'Akzent'], ['accent-bg', 'Auswahl'], ['hl', 'Erwähnung'], ['msg', 'Neue Nachricht'], ['bad', 'Warnung']];
+export const GROUPS = [
+  ['Oberfläche', [...BASIC.filter(([key]) => key !== 'line'), ['tab', 'Channelliste'], ['input', 'Textzeile']]],
+  ['Chat', [['time', 'Uhrzeit'], ['nick', 'Nicks'], ['nick-own', 'Eigener Nick'], ['say', 'Nachrichten'], ['own', 'Eigene Nachrichten'], ['hit', 'Zeile mit Erwähnung'],
+    ['action', 'Aktionen (/me)'], ['notice', 'Notice'], ['announce', 'Ansagen', 'Notice an den ganzen Channel und Wallops'], ['link', 'Links']]],
+  ['Ereignisse', [['join', 'Betreten'], ['part', 'Verlassen'], ['quit', 'Quit'], ['rename', 'Nickwechsel'], ['mode', 'Modi'], ['kick', 'Kick'], ['topic', 'Topic'],
+    ['motd', 'MOTD'], ['server', 'Server'], ['info', 'Abfragen', 'Whois, DCC, CTCP, Notify und Listen'], ['error', 'Fehler']]],
+  ['Nickliste', [['st-q', '~ Owner'], ['st-a', '& Admin'], ['st-o', '@ Op'], ['st-h', '% Halbop'], ['st-v', '+ Voice'], ['st-n', 'Ohne Status'], ['away', 'Abwesend']]],
+  ['Linien', [['line', 'Alle Linien', 'Gilt, solange eine Linie keine eigene Farbe hat'], ['line-nick', 'Neben den Nicks'], ['line-day', 'Datum'], ['line-new', 'Ungelesen'],
+    ['line-pane', 'Zwischen Bereichen'], ['line-box', 'Knöpfe und Felder']]],
+];
+const ALL = GROUPS.flatMap(([, keys]) => keys);
+/** Klasse für den Status in der Nickliste, aus dem Zeichen vor dem Nick. */
+export const statusOf = (prefix) => `st-${{ '~': 'q', '&': 'a', '@': 'o', '%': 'h', '+': 'v' }[prefix] || (prefix ? 'o' : 'n')}`;
 export const IRC = ['Weiß', 'Schwarz', 'Blau', 'Grün', 'Rot', 'Braun', 'Lila', 'Orange', 'Gelb', 'Hellgrün', 'Türkis', 'Cyan', 'Hellblau', 'Pink',
   'Grau', 'Hellgrau'].map((label, i) => [`irc${i}`, `${i} ${label}`]);
-const EMPTY = { format: 'ngpre-stil', version: 1, theme: 'auto', font: '', uiFont: '', colors: {}, image: '', imageName: '', fit: 'contain', zoom: 100, x: 50, y: 50, veil: 0, opacity: 100 };
+const EMPTY = { format: 'ngpre-stil', version: 1, theme: 'auto', font: '', uiFont: '', status: true, colors: {}, image: '', imageName: '', fit: 'contain', zoom: 100, x: 50, y: 50, veil: 0, opacity: 100 };
 
 /** Schriften für die Auswahl; die installierten kommen dazu, sobald das System sie nennt. */
 export const FONTS = ['Cascadia Mono', 'Consolas', 'Courier New', 'DejaVu Sans Mono', 'Fira Code', 'JetBrains Mono', 'Menlo', 'Segoe UI', 'Arial', 'Verdana'];
@@ -87,13 +100,15 @@ export async function cutImage(image, { x, y, w, h }) {
 
 let faded = 100;
 function paint(s) {
-  for (const [key] of [...BASIC, ...IRC]) {
+  for (const [key] of [...ALL, ...IRC]) {
+    root.classList.toggle(`c-${key}`, Boolean(s.colors[key]));       // Gruppen ohne eigene Wahl behalten die Farben aus dem Text
     if (s.colors[key]) root.style.setProperty(`--${key}`, s.colors[key]); else root.style.removeProperty(`--${key}`);
   }
   for (const [name, font] of [['--font', s.font], ['--uifont', s.uiFont]]) {
     if (font) root.style.setProperty(name, `"${font.replace(/["\\]/g, '')}"`); else root.style.removeProperty(name);
   }
   root.style.setProperty('--veil', `${s.veil ?? 0}%`);
+  root.classList.toggle('nostatus', s.status === false);
   root.classList.toggle('pic', Boolean(s.image));
   wall(document.querySelector('#chat > .wall'), s);
   const mini = document.querySelector('.mini .wall');

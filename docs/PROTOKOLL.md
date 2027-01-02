@@ -56,7 +56,7 @@ Mit `id` kommt `{"ev":"reply","re":id,"ok":true,...}` zurück, bei Fehlern `ok:f
 
 ## Ereignisse
 
-`line` (`buffer`, `id`, `ts`, `level`, `text`), `buffer.open`, `buffer.close`, `buffer.delete`, `read`, `counter`, `topic`, `modes`,
+`line` (`buffer`, `id`, `ts`, `level`, `kind`, `text`; `kind` nennt die Gruppe für die Farbe, siehe `kinds.py`, leer bei Skripten und älteren Zeilen), `buffer.open`, `buffer.close`, `buffer.delete`, `read`, `counter`, `topic`, `modes`,
 `parted`, `user.add`, `user.update`, `user.del`, `user.clear`, `server`, `nick`, `server.close`, `lag` (`srv`, `ms`), `modules` (Liste neu holen), `typing`, `clear`,
 `beep`, `flash`, `focus`, `input` (Skript ändert die Textzeile), `menu`, `menu.del`, `ask`, `ask.done`, `dcc`, `dcc.del`,
 `chanlist.start`, `chanlist.item`, `chanlist.end`, `search` (aus `/lastlog`), `message`, `open_url`, `open_networks`,
