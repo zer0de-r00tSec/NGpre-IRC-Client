@@ -19,6 +19,6 @@ web:                    # Web-App fürs Handy, siehe README "Handy"
   port: 7698
   trusted_proxies: []   # Adressen deines Reverse-Proxys, z. B. [172.17.0.1]: nur ihnen wird X-Forwarded-For geglaubt
 
-history:
+history:                # Die Variablen NGPRE_HISTORY_DAYS und NGPRE_HISTORY_LINES gehen vor
   keep_days: 0          # 0 = unbegrenzt
   max_lines_per_buffer: 0

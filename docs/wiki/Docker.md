@@ -22,3 +22,7 @@ Statt selbst zu bauen kannst du das fertige Image `ghcr.io/zer0de-r00tsec/ngpre-
 | `keys` | `master.key` |
 
 **Sichere `keys/master.key` getrennt.** Ohne die Datei sind Verlauf, FiSH-Schlüssel und Netz-Passwörter verloren.
+
+`NGPRE_HISTORY_DAYS` und `NGPRE_HISTORY_LINES` begrenzen den Verlauf auf so viele Tage und so viele Zeilen je Fenster, in
+Unraid als **Verlauf: Tage** und **Verlauf: Zeilen je Fenster**, bei Docker Compose in `.env`. Es gilt, was zuerst erreicht ist.
+`0` heißt unbegrenzt, leer gilt `gateway.yaml`. **Was darüber liegt, wird beim Start und alle sechs Stunden endgültig gelöscht.**

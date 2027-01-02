@@ -12,3 +12,7 @@ Alle Daten liegen unter `/mnt/user/appdata/ngpre-irc`. Sichere `keys/master.key`
 
 **Aktualisieren:** auf der Docker-Seite nach Updates suchen und den Container aktualisieren. Einstellungen und Verlauf
 bleiben erhalten.
+
+`NGPRE_HISTORY_DAYS` und `NGPRE_HISTORY_LINES` begrenzen den Verlauf auf so viele Tage und so viele Zeilen je Fenster, in
+Unraid als **Verlauf: Tage** und **Verlauf: Zeilen je Fenster**, bei Docker Compose in `.env`. Es gilt, was zuerst erreicht ist.
+`0` heißt unbegrenzt, leer gilt `gateway.yaml`. **Was darüber liegt, wird beim Start und alle sechs Stunden endgültig gelöscht.**

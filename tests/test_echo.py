@@ -38,7 +38,7 @@ def pair(tmp_path_factory):
         proc = start()
         app = App(port, password=PASSWORD)
         app.port, app.proc, app.start = port, proc, start
-        assert "NGpre-IRC-Client 0.6.1 startet" in (d / "log").read_text().splitlines()[0]
+        assert "NGpre-IRC-Client 0.6.2 startet" in (d / "log").read_text().splitlines()[0]
         if not any(b["name"] == "#lobby" for b in app.state["open"]):
             app.wait(lambda e: e["ev"] == "buffer.open" and e["name"] == "#lobby")
         apps.append(app)
@@ -105,7 +105,7 @@ def test_user_list_modes_lag_name_and_modules(pair):
     users = {u["nick"]: u["prefix"] for u in anna.ask("users", buffer=lobby)["users"]}
     assert users == {"anna": "@", "bernd": ""}
     anna.ask("input", buffer=lobby, text="/sysinfo client")
-    assert "NGpre-IRC-Client 0.6.1" in anna.line("Client")["text"]
+    assert "NGpre-IRC-Client 0.6.2" in anna.line("Client")["text"]
     anna.ask("input", buffer=lobby, text="/setkey #extra cbc:geheim")
     anna.line("Stored key for #extra")
     state = anna.ask("modules")

@@ -123,6 +123,10 @@ async def run() -> None:
     log.info("Bereit auf Port %s (nur TLS 1.3)", cfg["listen"]["port"])
     log.info("Fingerabdruck des Zertifikats: %s", fingerprint(cert))
 
+    days, lines = cfg["history"]["keep_days"], cfg["history"]["max_lines_per_buffer"]
+    log.info("Verlauf: %s, %s", f"{days} Tage" if days > 0 else "ohne Zeitgrenze",
+             f"höchstens {lines} Zeilen je Fenster" if lines > 0 else "ohne Zeilengrenze")
+
     web = await start_web(gateway, cfg, cert, key) if cfg["web"]["enabled"] else None
 
     async def housekeeping() -> None:

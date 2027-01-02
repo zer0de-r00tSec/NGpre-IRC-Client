@@ -19,6 +19,9 @@ services:
       # Leer: beim ersten Start steht ein Zufallspasswort einmalig im Log
       NGPRE_PASSWORD: ${NGPRE_PASSWORD:-}
       NGPRE_WEB: ${NGPRE_WEB:-0}
+      # Verlauf begrenzen: Tage und Zeilen je Fenster. 0 = unbegrenzt, leer = gateway.yaml. Gelöschtes ist endgültig weg
+      NGPRE_HISTORY_DAYS: ${NGPRE_HISTORY_DAYS:-}
+      NGPRE_HISTORY_LINES: ${NGPRE_HISTORY_LINES:-}
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]

@@ -3,6 +3,7 @@ import asyncio
 import json
 import ssl
 import sys
+import time
 from pathlib import Path
 
 import aiohttp
@@ -181,3 +182,38 @@ def test_config(tmp_path, monkeypatch):
     path.write_text("web: {trusted_proxies: [quatsch]}")
     with pytest.raises(ConfigError):
         load_gateway(path)
+
+
+def test_history_limits_from_environment(tmp_path, monkeypatch):
+    path = tmp_path / "gateway.yaml"
+    path.write_text("history: {keep_days: 30, max_lines_per_buffer: 500}\n")
+
+    def limits(days, lines):
+        monkeypatch.setenv("NGPRE_HISTORY_DAYS", days)
+        monkeypatch.setenv("NGPRE_HISTORY_LINES", lines)
+        h = load_gateway(path)["history"]
+        return h["keep_days"], h["max_lines_per_buffer"]
+    assert limits("90", " 50000 ") == (90, 50000)
+    assert limits("", "0") == (30, 0)
+    for wrong in ("-1", "90 Tage", "1.5", "²", "9" * 30):        # never delete because of a typo
+        assert limits(wrong, wrong) == (0, 0)
+
+
+def test_prune_keeps_the_newest_lines(tmp_path):
+    store = Store(tmp_path / "h.db", Vault(b"x" * 32))
+    now = int(time.time())
+    big, small = store.buffer("n", "#addpre", "channel"), store.buffer("n", "#ruhig", "channel")
+    for i in range(10):
+        store.add_line(big, now - 86400 * (9 - i), 2, f"zeile {i}")
+    store.add_line(small, now, 2, "bleibt")
+
+    def left(buffer):
+        return [r[0] for r in store.db.execute("SELECT ts FROM lines WHERE buffer=? ORDER BY id", (buffer,))]
+    store.prune(0, 0)
+    assert len(left(big)) == 10
+    store.prune(5, 0)
+    assert left(big)[-5:] == [now - 86400 * d for d in (4, 3, 2, 1, 0)] and len(left(big)) <= 6
+    store.prune(0, 2)
+    assert left(big) == [now - 86400, now]
+    assert len(left(small)) == 1
+    store.close()

@@ -6,6 +6,7 @@ client.yaml   identity, networks, core and app settings; written by the app
 from __future__ import annotations
 
 import ipaddress
+import logging
 import os
 import re
 from pathlib import Path
@@ -14,6 +15,8 @@ from typing import Any, Callable
 import yaml
 
 from .crypto import ENC_PREFIX, Vault, write_private
+
+log = logging.getLogger("ngpre.config")
 
 LOGIN = {"none": 0, "msg_nickserv": 1, "nickserv": 2, "sasl": 6, "pass": 7, "challengeauth": 8,
          "sasl_external": 10, "scram-sha-1": 11, "scram-sha-256": 12, "scram-sha-512": 13}
@@ -159,6 +162,13 @@ def load_gateway(path: Path) -> dict[str, Any]:
         merged["web"]["enabled"] = True
     elif wanted in ("0", "false", "no", "off", "nein"):
         merged["web"]["enabled"] = False
+    for name, key in (("NGPRE_HISTORY_DAYS", "keep_days"), ("NGPRE_HISTORY_LINES", "max_lines_per_buffer")):
+        if not (given := os.environ.get(name, "").strip()):
+            continue            # empty: gateway.yaml decides
+        good = given.isascii() and given.isdigit() and len(given) < 10
+        if not good:            # a typo must never delete anything
+            log.warning("%s=%s ist keine ganze Zahl ab 0. Diese Grenze bleibt aus.", name, given)
+        merged["history"][key] = int(given) if good else 0
     if unknown := set(raw) - set(GATEWAY_DEFAULTS):
         raise ConfigError(f"gateway.yaml: unbekannt: {', '.join(sorted(map(str, unknown)))}")
     return merged
